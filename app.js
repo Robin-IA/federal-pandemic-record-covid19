@@ -26,7 +26,18 @@ const EVENTS = [
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /* ---- documents ---- */
-const st = { agency: new Set(), type: new Set(), translated: false, month: null, q: "", shown: 60 };
+const st = { agency: new Set(), type: new Set(), translated: false, month: null, q: "", sort: "", shown: 60 };
+// The data comes oldest first (month, agency, title). Each other order is sorted once, when first asked for.
+// Titles sort by their first letter or digit, so "¿Se siente enfermo?" files under S.
+const coll = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+const tkey = d => d._t ??= d.title.replace(/^[^\p{L}\p{N}]+/u, "");
+const byTitle = (a, b) => coll.compare(tkey(a), tkey(b));
+const SORTS = { "": null,
+  newest: (a, b) => (b.day || b.month).localeCompare(a.day || a.month) || byTitle(a, b),
+  title: (a, b) => byTitle(a, b) || a.month.localeCompare(b.month),
+  agency: (a, b) => a.agency.localeCompare(b.agency) || a.month.localeCompare(b.month) || byTitle(a, b) };
+const sorted = {};
+const ordered = () => st.sort ? (sorted[st.sort] ??= [...D].sort(SORTS[st.sort])) : D;
 const typeOf = d => d.type;
 function match(d, skip) {
   if (skip !== "agency" && st.agency.size && !st.agency.has(d.agency)) return false;
@@ -94,7 +105,7 @@ function renderHist() {
   pick.value = st.month || "";
 }
 function renderDocs() {
-  const rows = D.filter(d => match(d));
+  const rows = ordered().filter(d => match(d));
   const filt = st.agency.size || st.type.size || st.translated || st.month || st.q;
   const count = `${fmtN(rows.length)} of ${fmtN(D.length)} documents${st.month ? ` · ${fmtM(st.month)}` : ""}`;
   ["count", "count-b"].forEach(id => document.getElementById(id).textContent = count);
@@ -120,6 +131,7 @@ document.getElementById("month").addEventListener("change", e => { st.month = e.
 // Two search boxes, one query: typing in either updates the other.
 const QS = ["q", "q-b"].map(id => document.getElementById(id));
 QS.forEach(q => q.addEventListener("input", e => { st.q = e.target.value.trim().toLowerCase(); QS.forEach(o => { if (o !== e.target) o.value = e.target.value }); st.shown = 60; render() }));
+document.getElementById("sort").addEventListener("change", e => { st.sort = Object.hasOwn(SORTS, e.target.value) ? e.target.value : ""; st.shown = 60; renderDocs(); writeURL() });
 document.getElementById("more").onclick = () => { st.shown += 100; renderDocs() };
 ["clear", "clear-b"].forEach((id, i) => document.getElementById(id).onclick = () => { st.agency.clear(); st.type.clear(); st.translated = false; st.month = null; st.q = ""; QS.forEach(q => q.value = ""); QS[i].focus(); render() });
 
@@ -195,7 +207,7 @@ function show(v) { if (!VIEWS.includes(v)) v = "overview";
 const go = v => { cur = VIEWS.includes(v) ? v : "overview"; show(cur); writeURL() };
 
 /* ---- the URL holds the state ---- */
-// #documents?agency=CDC&agency=FDA&type=PDF&translated=1&month=2020-03&q=masks
+// #documents?agency=CDC&agency=FDA&type=PDF&translated=1&month=2020-03&q=masks&sort=newest
 // Only the hash changes, so GitHub Pages serves the same page and older #view links still work.
 let cur = "overview", ready = false;
 function stateHash() {
@@ -205,6 +217,7 @@ function stateHash() {
   if (st.translated) p.set("translated", "1");
   if (st.month) p.set("month", st.month);
   if (QS[0].value.trim()) p.set("q", QS[0].value.trim());
+  if (st.sort) p.set("sort", st.sort);
   const q = p.toString();
   return "#" + cur + (q ? "?" + q : "");
 }
@@ -226,6 +239,7 @@ function readURL() {
   st.month = MONTHS.includes(p.get("month")) ? p.get("month") : null;
   const q = p.get("q") || "";
   QS.forEach(o => o.value = q); st.q = q.trim().toLowerCase();
+  st.sort = Object.hasOwn(SORTS, p.get("sort") || "") ? p.get("sort") || "" : ""; document.getElementById("sort").value = st.sort;
   st.shown = 60; cur = VIEWS.includes(v) ? v : "overview";
 }
 // Back and forward, or a link pasted into the same tab.
