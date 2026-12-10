@@ -93,6 +93,12 @@ class Fold(unittest.TestCase):
         self.assertEqual([d["key"] for d in docs], ["cdc.gov/d/guide-arabic.pdf"])
         self.assertEqual(docs[0]["languages"], ["Arabic", "Spanish"])
 
+    def test_members_keep_the_address_they_were_captured_at(self):
+        d = languages.fold([rec("cdc.gov/d/guide.pdf"), rec("cdc.gov/d/guide-sp.pdf", "20200501000000")])[0]
+        self.assertEqual([(m["original"], m["timestamp"]) for m in d["members"]],
+                         [("https://www.cdc.gov/d/guide.pdf", "20200401000000"),
+                          ("https://www.cdc.gov/d/guide-sp.pdf", "20200501000000")])
+
     def test_different_folders_do_not_fold(self):
         docs = languages.fold([rec("cdc.gov/a/guide.pdf"), rec("cdc.gov/b/guide-sp.pdf")])
         self.assertEqual(len(docs), 2)

@@ -175,6 +175,20 @@ def one_title_each(docs: list[dict]) -> list[dict]:
     return docs
 
 
+def translations(d: dict) -> dict:
+    """{"tr": {language: Wayback link}} for each language a folded file comes in.
+
+    The first file listed for a language links it; the documents.jsonl from before
+    members carried their address has none to give, and the page then shows no links.
+    """
+    tr = {}
+    for m in d.get("members", []):
+        for lang in m["languages"]:
+            if lang != languages.ENGLISH and lang not in tr and m.get("original"):
+                tr[lang] = wayback(m["timestamp"], m["original"])
+    return {"tr": tr} if tr else {}
+
+
 def entry(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = None) -> dict | None:
     """One document as the page shows it, or None if it is not in the corpus."""
     source, slug = d["source"], d["key"].rstrip("/").rsplit("/", 1)[-1]
@@ -208,7 +222,7 @@ def entry(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = None
     if d["mimetype"] not in FILE_TYPES or not in_period(d["first_ts"]):
         return None
     return filed | {"type": FILE_TYPES[d["mimetype"]], "month": month(d["first_ts"]),
-                   "url": wayback(d["timestamp"], d["original"])}
+                   "url": wayback(d["timestamp"], d["original"])} | translations(d)
 
 
 def pages(path: Path) -> list[dict]:

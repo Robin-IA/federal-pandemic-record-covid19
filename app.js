@@ -3,6 +3,7 @@
 (() => {
 const M = window.CORPUS, D = M.docs;
 const MONTHS = []; for (let y = 2019, m = 12; y < 2023 || (y === 2023 && m <= 5); m++) { if (m > 12) { m = 1; y++ } if (y === 2023 && m > 5) break; MONTHS.push(`${y}-${String(m).padStart(2, "0")}`) }
+const LANGS = [...new Set(D.flatMap(d => d.langs))].sort();
 const MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const fmtM = m => `${MN[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
 const fmtN = n => n.toLocaleString("en-US");
@@ -26,7 +27,7 @@ const EVENTS = [
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /* ---- documents ---- */
-const st = { agency: new Set(), type: new Set(), translated: false, month: null, q: "", sort: "", shown: 60 };
+const st = { agency: new Set(), type: new Set(), translated: false, lang: "", month: null, q: "", sort: "", shown: 60 };
 // The data comes oldest first (month, agency, title). Each other order is sorted once, when first asked for.
 // Titles sort by their first letter or digit, so "¿Se siente enfermo?" files under S.
 const coll = new Intl.Collator("en", { sensitivity: "base", numeric: true });
@@ -43,6 +44,7 @@ function match(d, skip) {
   if (skip !== "agency" && st.agency.size && !st.agency.has(d.agency)) return false;
   if (skip !== "type" && st.type.size && !st.type.has(typeOf(d))) return false;
   if (skip !== "translated" && st.translated && !d.langs.length) return false;
+  if (skip !== "lang" && st.lang && !d.langs.includes(st.lang)) return false;
   if (skip !== "month" && st.month && d.month !== st.month) return false;
   if (st.q) { const t = (d.title + " " + d.langs.join(" ")).toLowerCase(); if (!st.q.split(/\s+/).every(w => t.includes(w))) return false }
   return true;
@@ -52,13 +54,20 @@ function facet(title, key, values) {
   const all = [...new Set(D.map(values))].sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
   return `<div class="facet"><h2>${title}</h2>${all.map(v => `<label><span><input type="checkbox" id="f-${key}-${esc(v).replace(/\W/g, "")}" data-k="${key}" value="${esc(v)}" ${st[key].has(v) ? "checked" : ""}> ${esc(v)}</span><span>${fmtN(counts[v] || 0)}</span></label>`).join("")}</div>`;
 }
+// One language at a time, from a menu: CDC published in 42, too many for checkboxes.
+// Counts follow the other filters; the chosen language stays listed even at 0.
+function langPick() {
+  const counts = {}; D.forEach(d => { if (match(d, "lang")) d.langs.forEach(l => counts[l] = (counts[l] || 0) + 1) });
+  const ls = LANGS.filter(l => counts[l] || l === st.lang).sort((a, b) => (counts[b] || 0) - (counts[a] || 0) || a.localeCompare(b));
+  return `<div class="lang-pick"><label for="f-lang">Published in</label><select id="f-lang" data-k="lang"><option value="">Any language</option>${ls.map(l => `<option value="${esc(l)}"${l === st.lang ? " selected" : ""}>${esc(l)} (${fmtN(counts[l] || 0)})</option>`).join("")}</select></div>`;
+}
 function renderFacets() {
   const tr = D.filter(d => match(d, "translated") && d.langs.length).length;
   const agency = facet("Agency", "agency", d => d.agency), type = facet("Document type", "type", typeOf),
-    langs = `<div class="facet"><h2>Languages</h2><label><span><input type="checkbox" id="f-tr" data-k="translated" ${st.translated ? "checked" : ""}> Has translations</span><span>${fmtN(tr)}</span></label></div>`;
+    langs = `<div class="facet"><h2>Languages</h2><label><span><input type="checkbox" id="f-tr" data-k="translated" ${st.translated ? "checked" : ""}> Has translations</span><span>${fmtN(tr)}</span></label>${langPick()}</div>`;
   // The Overview leaves out Document type; the list has every filter. Ids differ so each copy can take focus back.
   document.getElementById("facets").innerHTML = agency + langs;
-  document.getElementById("facets-b").innerHTML = (agency + type + langs).replaceAll('id="f-', 'id="b-f-');
+  document.getElementById("facets-b").innerHTML = (agency + type + langs).replace(/(id|for)="f-/g, '$1="b-f-');
 }
 // Rows of event labels above the bars. Five: the events from Dec 2020 to Jul 2021
 // are close enough that each label needs its own row to keep the marker lines clear.
@@ -106,7 +115,7 @@ function renderHist() {
 }
 function renderDocs() {
   const rows = ordered().filter(d => match(d));
-  const filt = st.agency.size || st.type.size || st.translated || st.month || st.q;
+  const filt = st.agency.size || st.type.size || st.translated || st.lang || st.month || st.q;
   const count = `${fmtN(rows.length)} of ${fmtN(D.length)} documents${st.month ? ` · ${fmtM(st.month)}` : ""}`;
   ["count", "count-b"].forEach(id => document.getElementById(id).textContent = count);
   ["clear", "clear-b"].forEach(id => document.getElementById(id).hidden = !filt);
@@ -114,7 +123,9 @@ function renderDocs() {
   document.getElementById("docs").innerHTML = rows.slice(0, st.shown).map(d => {
     const when = d.day ? new Date(d.day + "T12:00").toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : `by ${fmtM(d.month)}`;
     const langs = d.langs.length ? `<span class="langs" title="${esc(d.langs.join(", "))}">+${d.langs.length} language${d.langs.length > 1 ? "s" : ""}</span>` : "";
-    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${langs ? "·" + langs : ""}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
+    // With a language picked, the row also links that language's own file, where the build gave its address.
+    const inLang = st.lang && d.tr?.[st.lang] ? `·<a class="tr" href="${esc(d.tr[st.lang])}" target="_blank" rel="noopener">${esc(st.lang)} version</a>` : "";
+    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${langs ? "·" + langs : ""}${inLang}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
   }).join("");
   const more = document.getElementById("more"); more.hidden = rows.length <= st.shown;
   more.textContent = `Show more (${fmtN(rows.length - st.shown)} left)`;
@@ -122,7 +133,7 @@ function renderDocs() {
 function render() { renderFacets(); renderHist(); renderDocs(); writeURL() }
 const onFacet = e => {
   const k = e.target.dataset.k; if (!k) return;
-  if (k === "translated") st.translated = e.target.checked; else e.target.checked ? st[k].add(e.target.value) : st[k].delete(e.target.value);
+  if (k === "translated") st.translated = e.target.checked; else if (k === "lang") st.lang = e.target.value; else e.target.checked ? st[k].add(e.target.value) : st[k].delete(e.target.value);
   // render() rebuilds the facets, so put focus back on the same checkbox.
   const id = e.target.id; st.shown = 60; render(); document.getElementById(id)?.focus();
 };
@@ -133,7 +144,7 @@ const QS = ["q", "q-b"].map(id => document.getElementById(id));
 QS.forEach(q => q.addEventListener("input", e => { st.q = e.target.value.trim().toLowerCase(); QS.forEach(o => { if (o !== e.target) o.value = e.target.value }); st.shown = 60; render() }));
 document.getElementById("sort").addEventListener("change", e => { st.sort = Object.hasOwn(SORTS, e.target.value) ? e.target.value : ""; st.shown = 60; renderDocs(); writeURL() });
 document.getElementById("more").onclick = () => { st.shown += 100; renderDocs() };
-["clear", "clear-b"].forEach((id, i) => document.getElementById(id).onclick = () => { st.agency.clear(); st.type.clear(); st.translated = false; st.month = null; st.q = ""; QS.forEach(q => q.value = ""); QS[i].focus(); render() });
+["clear", "clear-b"].forEach((id, i) => document.getElementById(id).onclick = () => { st.agency.clear(); st.type.clear(); st.translated = false; st.lang = ""; st.month = null; st.q = ""; QS.forEach(q => q.value = ""); QS[i].focus(); render() });
 
 // The events as a list: their dates and sources, and the chart's events in text.
 const evList = document.getElementById("events");
@@ -207,7 +218,7 @@ function show(v) { if (!VIEWS.includes(v)) v = "overview";
 const go = v => { cur = VIEWS.includes(v) ? v : "overview"; show(cur); writeURL() };
 
 /* ---- the URL holds the state ---- */
-// #documents?agency=CDC&agency=FDA&type=PDF&translated=1&month=2020-03&q=masks&sort=newest
+// #documents?agency=CDC&agency=FDA&type=PDF&translated=1&lang=Spanish&month=2020-03&q=masks&sort=newest
 // Only the hash changes, so GitHub Pages serves the same page and older #view links still work.
 let cur = "overview", ready = false;
 function stateHash() {
@@ -215,6 +226,7 @@ function stateHash() {
   [...st.agency].sort().forEach(a => p.append("agency", a));
   [...st.type].sort().forEach(t => p.append("type", t));
   if (st.translated) p.set("translated", "1");
+  if (st.lang) p.set("lang", st.lang);
   if (st.month) p.set("month", st.month);
   if (QS[0].value.trim()) p.set("q", QS[0].value.trim());
   if (st.sort) p.set("sort", st.sort);
@@ -236,6 +248,7 @@ function readURL() {
   st.agency = new Set(p.getAll("agency").filter(a => AGENCIES.has(a)));
   st.type = new Set(p.getAll("type").filter(t => TYPES.has(t)));
   st.translated = p.get("translated") === "1";
+  st.lang = LANGS.includes(p.get("lang")) ? p.get("lang") : "";
   st.month = MONTHS.includes(p.get("month")) ? p.get("month") : null;
   const q = p.get("q") || "";
   QS.forEach(o => o.value = q); st.q = q.trim().toLowerCase();
