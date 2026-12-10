@@ -289,6 +289,14 @@ function readURL() {
 // Back and forward, or a link pasted into the same tab.
 addEventListener("hashchange", () => { if (location.hash === stateHash()) return; readURL(); render(); show(cur) });
 document.querySelectorAll("nav.tabs a").forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.v) });
+// "How to cite" from the list: the About tab, at its citing section.
+document.getElementById("cite-link").onclick = e => { e.preventDefault(); go("about");
+  const h = document.getElementById("cite"); h.scrollIntoView(); h.focus({ preventScroll: true }) };
+// The example citation carries this build's date and today's.
+// stats.harvested reads "6 November 2026"; the citation uses "November 6, 2026", as the page does.
+const usDate = s => { const [d, m, y] = String(s).split(" "); return y ? `${m} ${d}, ${y}` : s };
+document.querySelectorAll(".cite-built").forEach(el => el.textContent = usDate(M.stats.harvested));
+document.querySelectorAll(".cite-today").forEach(el => el.textContent = new Date().toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" }));
 document.getElementById("browse").onclick = e => { e.preventDefault(); go("documents"); document.getElementById("q-b").focus() };
 readURL(); ready = true; render(); show(cur);
 document.fonts?.ready.then(renderHist);  // label widths change once Public Sans loads
