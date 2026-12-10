@@ -143,6 +143,37 @@ document.getElementById("month").addEventListener("change", e => { st.month = e.
 const QS = ["q", "q-b"].map(id => document.getElementById(id));
 QS.forEach(q => q.addEventListener("input", e => { st.q = e.target.value.trim().toLowerCase(); QS.forEach(o => { if (o !== e.target) o.value = e.target.value }); st.shown = 60; render() }));
 document.getElementById("sort").addEventListener("change", e => { st.sort = Object.hasOwn(SORTS, e.target.value) ? e.target.value : ""; st.shown = 60; renderDocs(); writeURL() });
+/* ---- download what the list shows ---- */
+// Every matching document in the list's order, not only the rows shown so far.
+// Built here from corpus.js, so it works on GitHub Pages with no server.
+const FIELDS = [["title", d => d.title], ["agency", d => d.agency], ["type", d => d.type],
+  ["date", d => d.day || d.month], ["date_is", d => d.day ? "day" : "first saved by this month"],
+  ["languages", d => d.langs.join("; ")], ["title_from_file_name", d => d.fn ? "yes" : "no"],
+  ["wayback_url", d => d.url]];
+// A cell that a spreadsheet would read as a formula gets a leading apostrophe.
+const cell = v => { v = String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v };
+function save(name, type, text) {
+  const a = document.createElement("a"), url = URL.createObjectURL(new Blob([text], { type }));
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const fileBase = n => `federal-pandemic-record-${n}-documents`;
+document.getElementById("dl-csv").onclick = () => {
+  const rows = ordered().filter(d => match(d));
+  // With a language picked, a column for that language's own file.
+  const fields = st.lang ? [...FIELDS, ["language_version_url", d => d.tr?.[st.lang] || ""]] : FIELDS;
+  // The byte-order mark lets Excel read accented and non-Latin titles as UTF-8.
+  save(fileBase(rows.length) + ".csv", "text/csv;charset=utf-8",
+    "\ufeff" + [fields.map(f => f[0]).join(","), ...rows.map(d => fields.map(f => cell(f[1](d))).join(","))].join("\r\n") + "\r\n");
+};
+document.getElementById("dl-json").onclick = () => {
+  const rows = ordered().filter(d => match(d));
+  save(fileBase(rows.length) + ".json", "application/json", JSON.stringify({
+    source: "The Federal Pandemic Record, Democracy's Library, Internet Archive",
+    view: location.href, built: M.stats.built, wayback_searched: M.stats.harvested, count: rows.length,
+    documents: rows.map(d => Object.assign(Object.fromEntries(FIELDS.map(([k, f]) => [k, f(d)])),
+      { languages: d.langs, title_from_file_name: !!d.fn }, d.tr ? { language_links: d.tr } : {})) }, null, 1));
+};
 document.getElementById("more").onclick = () => { st.shown += 100; renderDocs() };
 ["clear", "clear-b"].forEach((id, i) => document.getElementById(id).onclick = () => { st.agency.clear(); st.type.clear(); st.translated = false; st.lang = ""; st.month = null; st.q = ""; QS.forEach(q => q.value = ""); QS[i].focus(); render() });
 
