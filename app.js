@@ -108,7 +108,7 @@ function renderDocs() {
   const more = document.getElementById("more"); more.hidden = rows.length <= st.shown;
   more.textContent = `Show more (${fmtN(rows.length - st.shown)} left)`;
 }
-function render() { renderFacets(); renderHist(); renderDocs() }
+function render() { renderFacets(); renderHist(); renderDocs(); writeURL() }
 const onFacet = e => {
   const k = e.target.dataset.k; if (!k) return;
   if (k === "translated") st.translated = e.target.checked; else e.target.checked ? st[k].add(e.target.value) : st[k].delete(e.target.value);
@@ -192,9 +192,46 @@ const VIEWS = ["overview", "documents", "pages", "archive", "about"];
 function show(v) { if (!VIEWS.includes(v)) v = "overview";
   VIEWS.forEach(x => document.getElementById("v-" + x).hidden = x !== v);
   document.querySelectorAll("nav.tabs a").forEach(a => a.dataset.v === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")) }
-const go = v => { show(v); try { history.replaceState(null, "", "#" + v) } catch (_) {} };
+const go = v => { cur = VIEWS.includes(v) ? v : "overview"; show(cur); writeURL() };
+
+/* ---- the URL holds the state ---- */
+// #documents?agency=CDC&agency=FDA&type=PDF&translated=1&month=2020-03&q=masks
+// Only the hash changes, so GitHub Pages serves the same page and older #view links still work.
+let cur = "overview", ready = false;
+function stateHash() {
+  const p = new URLSearchParams();
+  [...st.agency].sort().forEach(a => p.append("agency", a));
+  [...st.type].sort().forEach(t => p.append("type", t));
+  if (st.translated) p.set("translated", "1");
+  if (st.month) p.set("month", st.month);
+  if (QS[0].value.trim()) p.set("q", QS[0].value.trim());
+  const q = p.toString();
+  return "#" + cur + (q ? "?" + q : "");
+}
+function writeURL() {
+  if (!ready) return;
+  const h = stateHash();
+  if (h === "#overview" && !location.hash) return;  // a plain visit keeps its plain address
+  if (h !== location.hash) try { history.replaceState(null, "", h) } catch (_) {}
+}
+// Reads the hash into the state. Values the data doesn't have are dropped, so a
+// stale or hand-edited link still opens.
+const AGENCIES = new Set(D.map(d => d.agency)), TYPES = new Set(D.map(typeOf));
+function readURL() {
+  const h = location.hash.slice(1), i = h.indexOf("?");
+  const v = i < 0 ? h : h.slice(0, i), p = new URLSearchParams(i < 0 ? "" : h.slice(i + 1));
+  st.agency = new Set(p.getAll("agency").filter(a => AGENCIES.has(a)));
+  st.type = new Set(p.getAll("type").filter(t => TYPES.has(t)));
+  st.translated = p.get("translated") === "1";
+  st.month = MONTHS.includes(p.get("month")) ? p.get("month") : null;
+  const q = p.get("q") || "";
+  QS.forEach(o => o.value = q); st.q = q.trim().toLowerCase();
+  st.shown = 60; cur = VIEWS.includes(v) ? v : "overview";
+}
+// Back and forward, or a link pasted into the same tab.
+addEventListener("hashchange", () => { if (location.hash === stateHash()) return; readURL(); render(); show(cur) });
 document.querySelectorAll("nav.tabs a").forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.v) });
 document.getElementById("browse").onclick = e => { e.preventDefault(); go("documents"); document.getElementById("q-b").focus() };
-render(); show(location.hash.slice(1));
+readURL(); ready = true; render(); show(cur);
 document.fonts?.ready.then(renderHist);  // label widths change once Public Sans loads
 })();
