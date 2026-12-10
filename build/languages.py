@@ -163,15 +163,17 @@ def fold(records: list[dict]) -> list[dict]:
         docs.append({k: v for k, v in rep.items() if k != "languages"} | {
             "languages": others,
             "first_ts": min(m["timestamp"] for m in members),
-            "members": [{"key": m["key"], "languages": m["languages"], "timestamp": m["timestamp"]}
-                        for m in members],
+            # The address each file was captured at, so the page can link a translation.
+            "members": [{"key": m["key"], "languages": m["languages"], "timestamp": m["timestamp"],
+                         "original": m.get("original", "")} for m in members],
         })
     return sorted(docs, key=lambda d: d["key"])
 
 
 def single(rec: dict) -> dict:
     return rec | {"languages": [], "first_ts": rec["timestamp"],
-                  "members": [{"key": rec["key"], "languages": [], "timestamp": rec["timestamp"]}]}
+                  "members": [{"key": rec["key"], "languages": [], "timestamp": rec["timestamp"],
+                               "original": rec.get("original", "")}]}
 
 
 def main() -> None:

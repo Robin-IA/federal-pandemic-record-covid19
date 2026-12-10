@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 import build_site  # noqa: E402
+import languages  # noqa: E402
 
 
 def phe(source, key, ts):
@@ -114,3 +115,34 @@ class WhiteHouseUploads(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Translations(unittest.TestCase):
+    def folded(self, *names, members=True):
+        recs = [{"source": "cdc-dl", "agency": "CDC", "key": "cdc.gov/d/" + n, "url_day": None,
+                 "original": "https://www.cdc.gov/d/" + n, "timestamp": ts, "mimetype": "application/pdf"}
+                for n, ts in names]
+        d = languages.fold(recs)[0]
+        if not members:
+            for m in d["members"]:
+                m.pop("original")
+        return build_site.entry(d, {})
+
+    def test_each_language_links_its_own_file(self):
+        d = self.folded(("guide.pdf", "20200401000000"), ("guide-sp.pdf", "20200501000000"),
+                        ("guide-ko_hr_korean.pdf", "20200601000000"))
+        self.assertEqual(d["langs"], ["Korean", "Spanish"])
+        self.assertEqual(d["tr"], {
+            "Spanish": "https://web.archive.org/web/20200501000000/https://www.cdc.gov/d/guide-sp.pdf",
+            "Korean": "https://web.archive.org/web/20200601000000/https://www.cdc.gov/d/guide-ko_hr_korean.pdf"})
+
+    def test_a_document_only_in_translation_links_its_own_file_too(self):
+        d = self.folded(("guide-arabic.pdf", "20200501000000"))
+        self.assertEqual(d["tr"], {"Arabic": d["url"]})
+
+    def test_english_only_documents_carry_no_links(self):
+        self.assertNotIn("tr", self.folded(("guide.pdf", "20200401000000")))
+
+    def test_older_documents_without_addresses_carry_no_links(self):
+        d = self.folded(("guide.pdf", "20200401000000"), ("guide-sp.pdf", "20200501000000"), members=False)
+        self.assertNotIn("tr", d)
