@@ -59,6 +59,10 @@ titled from its file name from Wayback, about
 4,600 (a full run took about 5 hours, 9 Nov 2026), so it is the slow step: run it when no harvest is running. It resumes
 where it stopped, and `build_site.py` works without it.
 
+The keyword filters let in some documents that are not about COVID-19. When
+a hand read rejects one, add its key and the reason to `build/exclude.tsv`;
+`build_site.py` leaves it out and reports any key that matches nothing.
+
 The "Pages over time" view reads `data/pages-monthly.txt`. To add a page,
 list it in `build/pages.tsv` and measure it; pages already measured are kept:
 

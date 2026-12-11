@@ -1,0 +1,8 @@
+# Documents the keyword filters keep but a hand read rejects (#44). Read by build/build_site.py.
+# key: the file's address as harvest.canonical() gives it (no scheme, no www, lower case, no query).
+# Add a line for each rejection from a hand read, with the reason and where it was decided.
+key	reason	decided
+trumpwhitehouse.archives.gov/wp-content/uploads/2019/12/budgetary-impact-analysis-for-executive-order-13829-entitled-task-force-on-the-united-states-postal-system.pdf	Budget analysis of EO 13829 (Postal Service task force); matched on task-force	#44, 10 Dec 2026
+trumpwhitehouse.archives.gov/wp-content/uploads/2019/12/budgetary-impact-analysis-for-executive-order-13844-entitled-establishment-of-the-task-force-on-market-integrity-and-consumer-fraud.pdf	Budget analysis of EO 13844 (market integrity task force); matched on task-force	#44, 10 Dec 2026
+trumpwhitehouse.archives.gov/wp-content/uploads/2019/12/budgetary-impact-analysis-for-executive-order-13882-entitled-blocking-property-and-suspending-entry-of-certain-persons-contributing-to-the.pdf	Budget analysis of EO 13882 (entry suspension, 2019); matched on suspending-entry	#44, 10 Dec 2026
+trumpwhitehouse.archives.gov/wp-content/uploads/2020/07/task-force-report-protecting-native-american-children-in-the-indian-health-service-system-april-2020.pdf	Task force report on child abuse in the Indian Health Service; matched on task-force	#44, 10 Dec 2026
