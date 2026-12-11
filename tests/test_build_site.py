@@ -146,3 +146,9 @@ class Translations(unittest.TestCase):
     def test_older_documents_without_addresses_carry_no_links(self):
         d = self.folded(("guide.pdf", "20200401000000"), ("guide-sp.pdf", "20200501000000"), members=False)
         self.assertNotIn("tr", d)
+
+
+class FileKinds(unittest.TestCase):
+    def test_a_file_gets_a_kind_and_keeps_its_format(self):
+        d = build_site.entry(hub_doc("osha.gov/publications/osha4017.pdf", link_text="Worker Exposure Risk Poster"), {})
+        self.assertEqual((d["type"], d["fmt"]), ("Poster, flyer or graphic", "PDF"))

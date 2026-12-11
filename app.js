@@ -51,7 +51,9 @@ function match(d, skip) {
 }
 function facet(title, key, values) {
   const counts = {}; D.forEach(d => { if (match(d, key)) counts[values(d)] = (counts[values(d)] || 0) + 1 });
-  const all = [...new Set(D.map(values))].sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
+  // "Other document" is what no rule could name (#41), so it goes last whatever its count.
+  const last = v => v === "Other document";
+  const all = [...new Set(D.map(values))].sort((a, b) => last(a) - last(b) || (counts[b] || 0) - (counts[a] || 0));
   return `<div class="facet"><h2>${title}</h2>${all.map(v => `<label><span><input type="checkbox" id="f-${key}-${esc(v).replace(/\W/g, "")}" data-k="${key}" value="${esc(v)}" ${st[key].has(v) ? "checked" : ""}> ${esc(v)}</span><span>${fmtN(counts[v] || 0)}</span></label>`).join("")}</div>`;
 }
 // One language at a time, from a menu: CDC published in 42, too many for checkboxes.
@@ -125,7 +127,7 @@ function renderDocs() {
     const langs = d.langs.length ? `<span class="langs" title="${esc(d.langs.join(", "))}">+${d.langs.length} language${d.langs.length > 1 ? "s" : ""}</span>` : "";
     // With a language picked, the row also links that language's own file, where the build gave its address.
     const inLang = st.lang && d.tr?.[st.lang] ? `·<a class="tr" href="${esc(d.tr[st.lang])}" target="_blank" rel="noopener">${esc(st.lang)} version</a>` : "";
-    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${langs ? "·" + langs : ""}${inLang}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
+    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${d.fmt ? `·<span>${esc(d.fmt)}</span>` : ""}${langs ? "·" + langs : ""}${inLang}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
   }).join("");
   const more = document.getElementById("more"); more.hidden = rows.length <= st.shown;
   more.textContent = `Show more (${fmtN(rows.length - st.shown)} left)`;
@@ -146,7 +148,7 @@ document.getElementById("sort").addEventListener("change", e => { st.sort = Obje
 /* ---- download what the list shows ---- */
 // Every matching document in the list's order, not only the rows shown so far.
 // Built here from corpus.js, so it works on GitHub Pages with no server.
-const FIELDS = [["title", d => d.title], ["agency", d => d.agency], ["type", d => d.type],
+const FIELDS = [["title", d => d.title], ["agency", d => d.agency], ["type", d => d.type], ["format", d => d.fmt || ""],
   ["date", d => d.day || d.month], ["date_is", d => d.day ? "day" : "first saved by this month"],
   ["languages", d => d.langs.join("; ")], ["title_from_file_name", d => d.fn ? "yes" : "no"],
   ["wayback_url", d => d.url]];
