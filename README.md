@@ -81,6 +81,13 @@ To look at the page locally, serve the repository root and open
 python3 -m http.server 8948
 ```
 
+Before quoting a count, check a random sample of links against the corpus
+rule (10 per agency; writes `data/verify-sample.jsonl`):
+
+```bash
+python3 build/verify_sample.py
+```
+
 Tests: `python3 -m unittest discover -s tests`.
 
 The pipeline is laid out in PICKUP.md. It follows
