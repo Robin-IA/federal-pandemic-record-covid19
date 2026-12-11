@@ -149,6 +149,48 @@ class Translations(unittest.TestCase):
         self.assertNotIn("tr", d)
 
 
+def briefing_room(source, path, ts="20250115000000"):
+    url = "https://bidenwhitehouse.archives.gov/briefing-room/" + path
+    return {"source": source, "agency": "White House (Biden)", "key": url[8:].rstrip("/"), "languages": [],
+            "timestamp": ts, "original": url, "url_day": harvest.url_day(url), "mimetype": "text/html"}
+
+
+class BidenBriefingRoom(unittest.TestCase):
+    def test_dated_by_the_day_in_the_address_not_the_mirror_capture(self):
+        d = build_site.entry(briefing_room("whb-briefings", "press-briefings/2021/01/27/"
+                                           "press-briefing-by-white-house-covid-19-response-team-and-public-health-officials/"), {})
+        self.assertEqual((d["month"], d["day"], d["type"]), ("2021-01", "2021-01-27", "Press briefing"))
+        self.assertTrue(d["url"].startswith("https://web.archive.org/web/20250115000000/"))
+
+    def test_type_comes_from_the_slug_then_the_section(self):
+        cases = {("whb-statements", "statements-releases/2021/12/02/fact-sheet-president-bidens-new-actions-to-protect-americans-from-covid-19-this-winter/"): "Fact sheet",
+                 ("whb-statements", "statements-releases/2021/08/23/statement-by-president-joe-biden-on-the-fda-approval-of-the-pfizer-vaccine/"): "Statement",
+                 ("whb-statements", "statements-releases/2021/02/11/readout-of-the-white-house-covid-19-response-teams-call-with-governors/"): "Readout",
+                 ("whb-remarks", "speeches-remarks/2021/09/09/remarks-by-president-biden-on-fighting-the-covid-19-pandemic-3/"): "Remarks",
+                 ("whb-legislation", "legislation/2021/03/11/bill-signing-h-r-1319/"): "Legislation"}
+        for (source, path), want in cases.items():
+            self.assertEqual(build_site.entry(briefing_room(source, path), {})["type"], want, path)
+
+    def test_wordpress_repeat_numbers_drop_and_repeats_take_the_date(self):
+        docs = [build_site.entry(briefing_room("whb-briefings", f"press-briefings/2021/03/0{d}/"
+                                               f"press-briefing-by-white-house-covid-19-response-team-and-public-health-officials{s}/"), {})
+                for d, s in [(1, "-9"), (3, "-10")]]
+        self.assertEqual({d["title"] for d in docs},
+                         {"Press briefing by white house covid 19 response team and public health officials"})
+        titles = [d["title"] for d in build_site.one_title_each(docs)]
+        self.assertEqual(titles, ["Press briefing by white house covid 19 response team and public health officials, March 1, 2021",
+                                  "Press briefing by white house covid 19 response team and public health officials, March 3, 2021"])
+
+    def test_a_number_that_belongs_to_the_title_stays(self):
+        d = build_site.entry(briefing_room("whb-remarks", "speeches-remarks/2021/03/11/remarks-on-covid-19-and-hr-1319/"), {})
+        self.assertTrue(d["title"].endswith("1319"))
+        d = build_site.entry(briefing_room("whb-statements", "statements-releases/2021/07/01/statement-on-the-fight-against-covid-19/"), {})
+        self.assertTrue(d["title"].endswith("covid 19"), d["title"])
+
+    def test_after_the_emergency_ends_is_left_out(self):
+        self.assertIsNone(build_site.entry(briefing_room("whb-briefings", "press-briefings/2023/05/12/covid-wind-down/"), {}))
+
+
 class FileKinds(unittest.TestCase):
     def test_a_file_gets_a_kind_and_keeps_its_format(self):
         d = build_site.entry(hub_doc("osha.gov/publications/osha4017.pdf", link_text="Worker Exposure Risk Poster"), {})
@@ -171,3 +213,11 @@ class Excluded(unittest.TestCase):
         docs = [{"key": "a.gov/x.pdf"}, {"key": "a.gov/y.pdf"}]
         kept, n, unmatched = build_site.drop_excluded(docs, {"a.gov/y.pdf": "not COVID", "a.gov/z.pdf": "later source"})
         self.assertEqual((kept, n, unmatched), ([{"key": "a.gov/x.pdf"}], 1, ["a.gov/z.pdf"]))
+
+
+class IssuanceKinds(unittest.TestCase):
+    def test_issuances_keep_their_own_types(self):
+        d = build_site.entry(briefing_room("whb-statements",
+                                           "statements-releases/2021/08/23/statement-by-president-joe-biden-on-the-fda-approval/"), {})
+        self.assertEqual(d["type"], "Statement")
+        self.assertNotIn("fmt", d)

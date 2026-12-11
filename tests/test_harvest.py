@@ -201,6 +201,18 @@ class Months(unittest.TestCase):
                                  row("https://www.example.gov/other/2020-04/covid.pdf")])
         self.assertEqual([k["key"] for k in kept], ["example.gov/files/2020-04/covid-loan-faq.pdf"])
 
+    def test_biden_briefing_room_sections_keep_covid_pages_in_the_period(self):
+        s = src(code="whb-briefings", prefix="bidenwhitehouse.archives.gov/briefing-room/press-briefings/{yyyy}/{mm}/",
+                mode="months", select="keywords", dated="no")
+        base = "https://bidenwhitehouse.archives.gov/briefing-room/press-briefings/"
+        kept = harvest.clean(s, [
+            row(base + "2021/03/03/press-briefing-by-white-house-covid-19-response-team-and-public-health-officials-11/", "20250120000000"),
+            row(base + "2021/03/03/press-briefing-by-press-secretary-jen-psaki-march-3-2021/", "20250120000000"),
+            row(base + "2023/06/01/press-briefing-on-covid-19-lessons-learned/", "20250120000000"),
+            row(base + "2021/03/", "20250120000000")])
+        self.assertEqual([(k["key"].rsplit("/", 1)[-1], k["url_day"]) for k in kept],
+                         [("press-briefing-by-white-house-covid-19-response-team-and-public-health-officials-11", "20210303")])
+
     def test_months_resume_and_report_missing(self):
         import tempfile
         s = src(prefix="www.example.gov/files/{month}/", mode="months")
