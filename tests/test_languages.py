@@ -99,6 +99,41 @@ class Fold(unittest.TestCase):
                          [("https://www.cdc.gov/d/guide.pdf", "20200401000000"),
                           ("https://www.cdc.gov/d/guide-sp.pdf", "20200501000000")])
 
+    def test_cdc_ncov_and_cdc_dl_fold_together_each_file_once(self):
+        dl = [rec("cdc.gov/coronavirus/2019-ncov/downloads/guide.pdf"),
+              rec("cdc.gov/coronavirus/2019-ncov/downloads/guide-sp.pdf", "20200501000000")]
+        ncov = [r | {"source": "cdc-ncov"} for r in
+                [rec("cdc.gov/coronavirus/2019-ncov/downloads/guide-sp.pdf", "20200601000000"),
+                 rec("cdc.gov/coronavirus/2019-ncov/downloads/guide-korean.pdf", "20200701000000")]]
+        recs = languages.one_each(dl + ncov)
+        self.assertEqual([(r["key"].rsplit("/", 1)[1], r["source"]) for r in recs],
+                         [("guide-korean.pdf", "cdc-ncov"), ("guide-sp.pdf", "cdc-dl"), ("guide.pdf", "cdc-dl")])
+        docs = languages.fold(recs)
+        self.assertEqual(len(docs), 1)
+        self.assertEqual(docs[0]["languages"], ["Korean", "Spanish"])
+        self.assertEqual(len(docs[0]["members"]), 3)
+
+    def test_confirmed_pairs_join_and_others_do_not(self):
+        docs = languages.fold([rec("cdc.gov/d/covid-19_keep_baby_healthy.pdf"),
+                               rec("cdc.gov/d/covid19_keepbabyhealthy-arabic.pdf", "20200301000000"),
+                               rec("cdc.gov/d/guide-somali.pdf")])
+        joined, n = languages.join_pairs(docs, {"cdc.gov/d/covid19_keepbabyhealthy-arabic.pdf": "cdc.gov/d/covid-19_keep_baby_healthy.pdf",
+                                                "cdc.gov/d/missing-sp.pdf": "cdc.gov/d/missing.pdf"})
+        self.assertEqual(n, 1)
+        self.assertEqual(sorted(d["key"] for d in joined), ["cdc.gov/d/covid-19_keep_baby_healthy.pdf", "cdc.gov/d/guide-somali.pdf"])
+        d = next(d for d in joined if d["key"].endswith("healthy.pdf"))
+        self.assertEqual((d["languages"], d["first_ts"], len(d["members"])), (["Arabic"], "20200301000000", 2))
+
+    def test_the_pairs_file_loads_only_confirmed_rows(self):
+        pairs = languages.load_pairs(Path(__file__).resolve().parents[1] / "build" / "translation-pairs.tsv")
+        self.assertIsInstance(pairs, dict)
+        import csv as _csv
+        lines = [ln for ln in (Path(__file__).resolve().parents[1] / "build" / "translation-pairs.tsv").read_text().splitlines()
+                 if ln and not ln.startswith("#")]
+        rows = list(_csv.DictReader(lines, delimiter="\t"))
+        self.assertTrue(rows)
+        self.assertEqual(len(pairs), sum(1 for r in rows if r["confirmed"].strip().lower() == "yes"))
+
     def test_different_folders_do_not_fold(self):
         docs = languages.fold([rec("cdc.gov/a/guide.pdf"), rec("cdc.gov/b/guide-sp.pdf")])
         self.assertEqual(len(docs), 2)

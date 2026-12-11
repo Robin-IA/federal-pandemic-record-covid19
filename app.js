@@ -24,10 +24,11 @@ const EVENTS = [
   ["2022-08", "New CDC advice", "2022-08-11", "CDC", "https://web.archive.org/web/20220811200901/https://www.cdc.gov/media/releases/2022/p0811-covid-guidance.html"],
   ["2023-04", "National emergency ends", "2023-04-10", "White House", "https://web.archive.org/web/20230410221548/https://www.whitehouse.gov/briefing-room/legislation/2023/04/10/bill-signed-h-j-res-7/"],
   ["2023-05", "Health emergency ends", "2023-05-11", "HHS", "https://web.archive.org/web/20230510005337/https://www.hhs.gov/about/news/2023/05/09/fact-sheet-end-of-the-covid-19-public-health-emergency.html"]];
+const COMPARE = "https://wayback-labs.sf.archive.org/wayback-changes/compare/";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /* ---- documents ---- */
-const st = { agency: new Set(), type: new Set(), translated: false, lang: "", month: null, q: "", sort: "", shown: 60 };
+const st = { agency: new Set(), type: new Set(), topic: new Set(), translated: false, lang: "", month: null, q: "", sort: "", shown: 60 };
 // The data comes oldest first (month, agency, title). Each other order is sorted once, when first asked for.
 // Titles sort by their first letter or digit, so "¿Se siente enfermo?" files under S.
 const coll = new Intl.Collator("en", { sensitivity: "base", numeric: true });
@@ -43,15 +44,21 @@ const typeOf = d => d.type;
 function match(d, skip) {
   if (skip !== "agency" && st.agency.size && !st.agency.has(d.agency)) return false;
   if (skip !== "type" && st.type.size && !st.type.has(typeOf(d))) return false;
+  // A document can have several topics; any one ticked is enough.
+  if (skip !== "topic" && st.topic.size && !(d.topics || []).some(t => st.topic.has(t))) return false;
   if (skip !== "translated" && st.translated && !d.langs.length) return false;
   if (skip !== "lang" && st.lang && !d.langs.includes(st.lang)) return false;
   if (skip !== "month" && st.month && d.month !== st.month) return false;
   if (st.q) { const t = (d.title + " " + d.langs.join(" ")).toLowerCase(); if (!st.q.split(/\s+/).every(w => t.includes(w))) return false }
   return true;
 }
+// values(d) gives one value, or a list of them (topics).
 function facet(title, key, values) {
-  const counts = {}; D.forEach(d => { if (match(d, key)) counts[values(d)] = (counts[values(d)] || 0) + 1 });
-  const all = [...new Set(D.map(values))].sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
+  const each = d => [].concat(values(d) ?? []);
+  const counts = {}; D.forEach(d => { if (match(d, key)) each(d).forEach(v => counts[v] = (counts[v] || 0) + 1) });
+  // "Other document" is what no rule could name (#41), so it goes last whatever its count.
+  const last = v => v === "Other document";
+  const all = [...new Set(D.flatMap(each))].sort((a, b) => last(a) - last(b) || (counts[b] || 0) - (counts[a] || 0));
   return `<div class="facet"><h2>${title}</h2>${all.map(v => `<label><span><input type="checkbox" id="f-${key}-${esc(v).replace(/\W/g, "")}" data-k="${key}" value="${esc(v)}" ${st[key].has(v) ? "checked" : ""}> ${esc(v)}</span><span>${fmtN(counts[v] || 0)}</span></label>`).join("")}</div>`;
 }
 // One language at a time, from a menu: CDC published in 42, too many for checkboxes.
@@ -64,10 +71,11 @@ function langPick() {
 function renderFacets() {
   const tr = D.filter(d => match(d, "translated") && d.langs.length).length;
   const agency = facet("Agency", "agency", d => d.agency), type = facet("Document type", "type", typeOf),
+    topic = facet("Topic", "topic", d => d.topics),
     langs = `<div class="facet"><h2>Languages</h2><label><span><input type="checkbox" id="f-tr" data-k="translated" ${st.translated ? "checked" : ""}> Has translations</span><span>${fmtN(tr)}</span></label>${langPick()}</div>`;
   // The Overview leaves out Document type; the list has every filter. Ids differ so each copy can take focus back.
-  document.getElementById("facets").innerHTML = agency + langs;
-  document.getElementById("facets-b").innerHTML = (agency + type + langs).replace(/(id|for)="f-/g, '$1="b-f-');
+  document.getElementById("facets").innerHTML = agency + topic + langs;
+  document.getElementById("facets-b").innerHTML = (agency + topic + type + langs).replace(/(id|for)="f-/g, '$1="b-f-');
 }
 // Rows of event labels above the bars. Five: the events from Dec 2020 to Jul 2021
 // are close enough that each label needs its own row to keep the marker lines clear.
@@ -115,7 +123,7 @@ function renderHist() {
 }
 function renderDocs() {
   const rows = ordered().filter(d => match(d));
-  const filt = st.agency.size || st.type.size || st.translated || st.lang || st.month || st.q;
+  const filt = st.agency.size || st.type.size || st.topic.size || st.translated || st.lang || st.month || st.q;
   const count = `${fmtN(rows.length)} of ${fmtN(D.length)} documents${st.month ? ` · ${fmtM(st.month)}` : ""}`;
   ["count", "count-b"].forEach(id => document.getElementById(id).textContent = count);
   ["clear", "clear-b"].forEach(id => document.getElementById(id).hidden = !filt);
@@ -125,7 +133,7 @@ function renderDocs() {
     const langs = d.langs.length ? `<span class="langs" title="${esc(d.langs.join(", "))}">+${d.langs.length} language${d.langs.length > 1 ? "s" : ""}</span>` : "";
     // With a language picked, the row also links that language's own file, where the build gave its address.
     const inLang = st.lang && d.tr?.[st.lang] ? `·<a class="tr" href="${esc(d.tr[st.lang])}" target="_blank" rel="noopener">${esc(st.lang)} version</a>` : "";
-    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${langs ? "·" + langs : ""}${inLang}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
+    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${d.fmt ? `·<span>${esc(d.fmt)}</span>` : ""}${langs ? "·" + langs : ""}${inLang}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
   }).join("");
   const more = document.getElementById("more"); more.hidden = rows.length <= st.shown;
   more.textContent = `Show more (${fmtN(rows.length - st.shown)} left)`;
@@ -146,7 +154,7 @@ document.getElementById("sort").addEventListener("change", e => { st.sort = Obje
 /* ---- download what the list shows ---- */
 // Every matching document in the list's order, not only the rows shown so far.
 // Built here from corpus.js, so it works on GitHub Pages with no server.
-const FIELDS = [["title", d => d.title], ["agency", d => d.agency], ["type", d => d.type],
+const FIELDS = [["title", d => d.title], ["agency", d => d.agency], ["type", d => d.type], ["format", d => d.fmt || ""], ["topics", d => (d.topics || []).join("; ")],
   ["date", d => d.day || d.month], ["date_is", d => d.day ? "day" : "first saved by this month"],
   ["languages", d => d.langs.join("; ")], ["title_from_file_name", d => d.fn ? "yes" : "no"],
   ["wayback_url", d => d.url]];
@@ -172,10 +180,10 @@ document.getElementById("dl-json").onclick = () => {
     source: "The Federal Pandemic Record, Democracy's Library, Internet Archive",
     view: location.href, built: M.stats.built, wayback_searched: M.stats.harvested, count: rows.length,
     documents: rows.map(d => Object.assign(Object.fromEntries(FIELDS.map(([k, f]) => [k, f(d)])),
-      { languages: d.langs, title_from_file_name: !!d.fn }, d.tr ? { language_links: d.tr } : {})) }, null, 1));
+      { languages: d.langs, topics: d.topics || [], title_from_file_name: !!d.fn }, d.tr ? { language_links: d.tr } : {})) }, null, 1));
 };
 document.getElementById("more").onclick = () => { st.shown += 100; renderDocs() };
-["clear", "clear-b"].forEach((id, i) => document.getElementById(id).onclick = () => { st.agency.clear(); st.type.clear(); st.translated = false; st.lang = ""; st.month = null; st.q = ""; QS.forEach(q => q.value = ""); QS[i].focus(); render() });
+["clear", "clear-b"].forEach((id, i) => document.getElementById(id).onclick = () => { st.agency.clear(); st.type.clear(); st.topic.clear(); st.translated = false; st.lang = ""; st.month = null; st.q = ""; QS.forEach(q => q.value = ""); QS[i].focus(); render() });
 
 // The events as a list: their dates and sources, and the chart's events in text.
 const evList = document.getElementById("events");
@@ -213,7 +221,11 @@ document.getElementById("pages").innerHTML = M.pages.map(p => {
   const flag = ph.length ? `<span class="flag">moved in ${fmtM(ph[0].m)}</span>` : "";
   const url = esc("https://" + p.url);
   const rows = p.months.map((x, i) => { const prev = p.months[i - 1];
-    const diff = prev ? ` · <a href="https://web.archive.org/web/diff/${esc(prev.ts)}/${esc(x.ts)}/${url}" target="_blank" rel="noopener">diff</a>` : "";
+    // Wayback's diff compares the pages' code; the compare tool lines up their text
+    // paragraph by paragraph, so a change in wording shows apart from markup churn (#51).
+    const cmp = prev ? COMPARE + "?a=" + encodeURIComponent(`${prev.ts}/https://${p.url}`) + "&b=" + encodeURIComponent(`${x.ts}/https://${p.url}`) : "";
+    const diff = prev ? ` · <a href="https://web.archive.org/web/diff/${esc(prev.ts)}/${esc(x.ts)}/${url}" target="_blank" rel="noopener">diff</a>`
+      + ` · <a href="${esc(cmp)}" target="_blank" rel="noopener" title="Compare the words of this month's capture with last month's">compare text</a>` : "";
     return `<div class="${x.ph ? "isph" : ""}"><a href="https://web.archive.org/web/${esc(x.ts)}/${url}" target="_blank" rel="noopener">${fmtM(x.m)}</a><span>${x.v} changes · ${x.kb ?? "–"} KB${x.ph ? " · moved" : ""}${diff}</span></div>` }).join("");
   return `<details class="prow"><summary><span style="min-width:0"><div class="pname">${esc(name)} ${flag}</div><div class="purl">${esc(p.url)}</div></span>${spark(p)}<span class="pstat">${fmtN(p.versions)} changes<br>largest ${p.peak} KB</span></summary><div class="months">${rows}</div></details>`;
 }).join("");
@@ -249,13 +261,14 @@ function show(v) { if (!VIEWS.includes(v)) v = "overview";
 const go = v => { cur = VIEWS.includes(v) ? v : "overview"; show(cur); writeURL() };
 
 /* ---- the URL holds the state ---- */
-// #documents?agency=CDC&agency=FDA&type=PDF&translated=1&lang=Spanish&month=2020-03&q=masks&sort=newest
+// #documents?agency=CDC&agency=FDA&type=PDF&topic=Masks&translated=1&lang=Spanish&month=2020-03&q=masks&sort=newest
 // Only the hash changes, so GitHub Pages serves the same page and older #view links still work.
 let cur = "overview", ready = false;
 function stateHash() {
   const p = new URLSearchParams();
   [...st.agency].sort().forEach(a => p.append("agency", a));
   [...st.type].sort().forEach(t => p.append("type", t));
+  [...st.topic].sort().forEach(t => p.append("topic", t));
   if (st.translated) p.set("translated", "1");
   if (st.lang) p.set("lang", st.lang);
   if (st.month) p.set("month", st.month);
@@ -272,12 +285,13 @@ function writeURL() {
 }
 // Reads the hash into the state. Values the data doesn't have are dropped, so a
 // stale or hand-edited link still opens.
-const AGENCIES = new Set(D.map(d => d.agency)), TYPES = new Set(D.map(typeOf));
+const AGENCIES = new Set(D.map(d => d.agency)), TYPES = new Set(D.map(typeOf)), TOPICS = new Set(D.flatMap(d => d.topics || []));
 function readURL() {
   const h = location.hash.slice(1), i = h.indexOf("?");
   const v = i < 0 ? h : h.slice(0, i), p = new URLSearchParams(i < 0 ? "" : h.slice(i + 1));
   st.agency = new Set(p.getAll("agency").filter(a => AGENCIES.has(a)));
   st.type = new Set(p.getAll("type").filter(t => TYPES.has(t)));
+  st.topic = new Set(p.getAll("topic").filter(t => TOPICS.has(t)));
   st.translated = p.get("translated") === "1";
   st.lang = LANGS.includes(p.get("lang")) ? p.get("lang") : "";
   st.month = MONTHS.includes(p.get("month")) ? p.get("month") : null;

@@ -22,6 +22,7 @@ replays the document as it stood when it was first seen.
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 import sys
@@ -33,6 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "build"))
 import harvest  # noqa: E402
+import classify  # noqa: E402
 import languages  # noqa: E402
 
 FILE_TYPES = {
@@ -207,7 +209,22 @@ def translations(d: dict) -> dict:
     return {"tr": tr} if tr else {}
 
 
+def typed(e: dict, d: dict) -> dict:
+    """A file document's kind as its type (#41), with its format kept as fmt."""
+    fmt = FILE_TYPES[d["mimetype"]]
+    return e | {"type": classify.kind(e["title"], d["key"], d["agency"], fmt), "fmt": fmt}
+
+
 def entry(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = None) -> dict | None:
+    """One document as the page shows it, with its topics (#42), or None if it is not in the corpus."""
+    e = document(d, dates, titles)
+    if e is None:
+        return None
+    found = classify.topics(e["title"], d["key"], d["agency"])
+    return e | ({"topics": found} if found else {})
+
+
+def document(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = None) -> dict | None:
     """One document as the page shows it, or None if it is not in the corpus."""
     source, slug = d["source"], d["key"].rstrip("/").rsplit("/", 1)[-1]
     base = {"agency": d["agency"], "title": hub_title(d), "langs": d["languages"]}
@@ -232,8 +249,8 @@ def entry(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = None
         m = UPLOAD_MONTH.search(d["key"])
         if d["mimetype"] not in FILE_TYPES or not m or not in_period(m.group(1) + m.group(2) + "01"):
             return None
-        return filed | {"type": FILE_TYPES[d["mimetype"]], "month": f"{m.group(1)}-{m.group(2)}",
-                       "url": wayback(d["timestamp"], d["original"])}
+        return typed(filed, d) | {"month": f"{m.group(1)}-{m.group(2)}",
+                                  "url": wayback(d["timestamp"], d["original"])}
     if source in PHE_SOURCES:
         if not PHE_COVID.search(d["key"]) or slug in PHE_NOT_COVID or not in_period(d["timestamp"]):
             return None
@@ -241,8 +258,8 @@ def entry(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = None
                        "url": wayback(d["timestamp"], d["original"])}
     if d["mimetype"] not in FILE_TYPES or not in_period(d["first_ts"]):
         return None
-    return filed | {"type": FILE_TYPES[d["mimetype"]], "month": month(d["first_ts"]),
-                   "url": wayback(d["timestamp"], d["original"])} | translations(d)
+    return typed(filed, d) | {"month": month(d["first_ts"]),
+                              "url": wayback(d["timestamp"], d["original"])} | translations(d)
 
 
 def pages(path: Path) -> list[dict]:
@@ -290,6 +307,25 @@ def load_titles(path: Path) -> dict[str, dict]:
     return cache
 
 
+def load_excluded(path: Path) -> dict[str, str]:
+    """Hand-read rejections: {key: reason}, from build/exclude.tsv (#44)."""
+    if not path.exists():
+        return {}
+    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
+    rows = list(csv.DictReader(lines, delimiter="\t"))
+    return {r["key"].strip(): r["reason"] for r in rows}
+
+
+def drop_excluded(documents: list[dict], excluded: dict[str, str]) -> tuple[list[dict], int, list[str]]:
+    """Documents without the excluded keys, how many went, and the keys that matched nothing.
+
+    A key that matches nothing is reported, not an error: its source may not be harvested yet.
+    """
+    keys = {d["key"] for d in documents}
+    kept = [d for d in documents if d["key"] not in excluded]
+    return kept, len(documents) - len(kept), sorted(k for k in excluded if k not in keys)
+
+
 def main() -> None:
     documents = [json.loads(line) for line in (ROOT / "data" / "documents.jsonl").read_text().splitlines()]
     dates = {json.loads(line)["key"]: json.loads(line)
@@ -301,6 +337,11 @@ def main() -> None:
     documents, repeats = one_per_file(documents)
     if repeats:
         left_out["same file in another source"] = repeats
+    documents, dropped, unmatched = drop_excluded(documents, load_excluded(ROOT / "build" / "exclude.tsv"))
+    if dropped:
+        left_out["hand read (build/exclude.tsv)"] = dropped
+    for key in unmatched:
+        print(f"  exclude.tsv: no document has the key {key}", file=sys.stderr)
     for d in documents:
         e = entry(d, dates, titles)
         if e:
