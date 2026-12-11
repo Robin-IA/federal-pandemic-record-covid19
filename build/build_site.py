@@ -77,6 +77,10 @@ BRIEFING_TYPES = [("remarks", "Remarks"), ("statement", "Statement"), ("press-br
                   ("executive-order", "Executive order"), ("memorandum", "Memorandum")]
 
 
+MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
+               "September", "October", "November", "December"]
+
+
 def title_from(key: str) -> str:
     slug = urllib.parse.unquote(key.rstrip("/").rsplit("/", 1)[-1])
     slug = re.sub(r"\.(pdf|docx?|xlsx?|html?|aspx)$", "", slug, flags=re.I)
@@ -243,7 +247,12 @@ def document(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = N
             return None
         which, default = WHB_SOURCES[source]
         table = ACTION_TYPES if which == "actions" else BRIEFING_TYPES
-        return base | {"type": kind(slug, table, default), "month": month(day),
+        # WordPress numbers a repeated slug (...-officials-9); the number is not part of the
+        # title (but covid-19, phase-2 and dose-3 keep theirs), and one_title_each()
+        # tells repeats apart by the date instead.
+        title = title_from(re.sub(r"(?<!covid)(?<!phase)(?<!dose)-\d{1,3}/?$", "", d["key"])) if which == "briefings" else base["title"]
+        when = f"{MONTH_NAMES[int(day[4:6]) - 1]} {int(day[6:])}, {day[:4]}"
+        return base | {"title": title, "date": when, "type": kind(slug, table, default), "month": month(day),
                        "day": f"{day[:4]}-{day[4:6]}-{day[6:]}", "url": wayback(d["timestamp"], d["original"])}
     if source in UPLOAD_SOURCES:
         m = UPLOAD_MONTH.search(d["key"])

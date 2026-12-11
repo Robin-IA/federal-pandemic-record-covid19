@@ -171,6 +171,22 @@ class BidenBriefingRoom(unittest.TestCase):
         for (source, path), want in cases.items():
             self.assertEqual(build_site.entry(briefing_room(source, path), {})["type"], want, path)
 
+    def test_wordpress_repeat_numbers_drop_and_repeats_take_the_date(self):
+        docs = [build_site.entry(briefing_room("whb-briefings", f"press-briefings/2021/03/0{d}/"
+                                               f"press-briefing-by-white-house-covid-19-response-team-and-public-health-officials{s}/"), {})
+                for d, s in [(1, "-9"), (3, "-10")]]
+        self.assertEqual({d["title"] for d in docs},
+                         {"Press briefing by white house covid 19 response team and public health officials"})
+        titles = [d["title"] for d in build_site.one_title_each(docs)]
+        self.assertEqual(titles, ["Press briefing by white house covid 19 response team and public health officials, March 1, 2021",
+                                  "Press briefing by white house covid 19 response team and public health officials, March 3, 2021"])
+
+    def test_a_number_that_belongs_to_the_title_stays(self):
+        d = build_site.entry(briefing_room("whb-remarks", "speeches-remarks/2021/03/11/remarks-on-covid-19-and-hr-1319/"), {})
+        self.assertTrue(d["title"].endswith("1319"))
+        d = build_site.entry(briefing_room("whb-statements", "statements-releases/2021/07/01/statement-on-the-fight-against-covid-19/"), {})
+        self.assertTrue(d["title"].endswith("covid 19"), d["title"])
+
     def test_after_the_emergency_ends_is_left_out(self):
         self.assertIsNone(build_site.entry(briefing_room("whb-briefings", "press-briefings/2023/05/12/covid-wind-down/"), {}))
 
