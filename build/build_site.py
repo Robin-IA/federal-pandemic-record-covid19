@@ -335,6 +335,28 @@ def drop_excluded(documents: list[dict], excluded: dict[str, str]) -> tuple[list
     return kept, len(documents) - len(kept), sorted(k for k in excluded if k not in keys)
 
 
+def carried_over(documents: list[dict]) -> tuple[list[dict], int]:
+    """Uploads the archived Biden site kept from 2020 (#71).
+
+    bidenwhitehouse.archives.gov still serves some wp-content/uploads/2020/ files
+    from the Trump administration. One the Trump uploads also have is dropped;
+    any other is labelled White House (Trump). Returns the documents and how many
+    were dropped.
+    """
+    name = lambda d: d["key"].rsplit("/", 1)[-1].lower()
+    trump = {name(d) for d in documents if d["source"] == "wh-uploads-trump"}
+    kept, dropped = [], 0
+    for d in documents:
+        m = UPLOAD_MONTH.search(d["key"]) if d["source"] == "wh-uploads-biden" else None
+        if m and m.group(1) + m.group(2) < "202101":
+            if name(d) in trump:
+                dropped += 1
+                continue
+            d = d | {"agency": "White House (Trump)"}
+        kept.append(d)
+    return kept, dropped
+
+
 def main() -> None:
     documents = [json.loads(line) for line in (ROOT / "data" / "documents.jsonl").read_text().splitlines()]
     dates = {json.loads(line)["key"]: json.loads(line)
@@ -346,6 +368,9 @@ def main() -> None:
     documents, repeats = one_per_file(documents)
     if repeats:
         left_out["same file in another source"] = repeats
+    documents, carried = carried_over(documents)
+    if carried:
+        left_out["2020 Trump uploads also on the Biden site"] = carried
     documents, dropped, unmatched = drop_excluded(documents, load_excluded(ROOT / "build" / "exclude.tsv"))
     if dropped:
         left_out["hand read (build/exclude.tsv)"] = dropped
