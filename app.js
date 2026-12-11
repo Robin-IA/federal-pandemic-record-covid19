@@ -24,6 +24,7 @@ const EVENTS = [
   ["2022-08", "New CDC advice", "2022-08-11", "CDC", "https://web.archive.org/web/20220811200901/https://www.cdc.gov/media/releases/2022/p0811-covid-guidance.html"],
   ["2023-04", "National emergency ends", "2023-04-10", "White House", "https://web.archive.org/web/20230410221548/https://www.whitehouse.gov/briefing-room/legislation/2023/04/10/bill-signed-h-j-res-7/"],
   ["2023-05", "Health emergency ends", "2023-05-11", "HHS", "https://web.archive.org/web/20230510005337/https://www.hhs.gov/about/news/2023/05/09/fact-sheet-end-of-the-covid-19-public-health-emergency.html"]];
+const COMPARE = "https://wayback-labs.sf.archive.org/wayback-changes/compare/";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /* ---- documents ---- */
@@ -220,7 +221,11 @@ document.getElementById("pages").innerHTML = M.pages.map(p => {
   const flag = ph.length ? `<span class="flag">moved in ${fmtM(ph[0].m)}</span>` : "";
   const url = esc("https://" + p.url);
   const rows = p.months.map((x, i) => { const prev = p.months[i - 1];
-    const diff = prev ? ` · <a href="https://web.archive.org/web/diff/${esc(prev.ts)}/${esc(x.ts)}/${url}" target="_blank" rel="noopener">diff</a>` : "";
+    // Wayback's diff compares the pages' code; the compare tool lines up their text
+    // paragraph by paragraph, so a change in wording shows apart from markup churn (#51).
+    const cmp = prev ? COMPARE + "?a=" + encodeURIComponent(`${prev.ts}/https://${p.url}`) + "&b=" + encodeURIComponent(`${x.ts}/https://${p.url}`) : "";
+    const diff = prev ? ` · <a href="https://web.archive.org/web/diff/${esc(prev.ts)}/${esc(x.ts)}/${url}" target="_blank" rel="noopener">diff</a>`
+      + ` · <a href="${esc(cmp)}" target="_blank" rel="noopener" title="Compare the words of this month's capture with last month's">compare text</a>` : "";
     return `<div class="${x.ph ? "isph" : ""}"><a href="https://web.archive.org/web/${esc(x.ts)}/${url}" target="_blank" rel="noopener">${fmtM(x.m)}</a><span>${x.v} changes · ${x.kb ?? "–"} KB${x.ph ? " · moved" : ""}${diff}</span></div>` }).join("");
   return `<details class="prow"><summary><span style="min-width:0"><div class="pname">${esc(name)} ${flag}</div><div class="purl">${esc(p.url)}</div></span>${spark(p)}<span class="pstat">${fmtN(p.versions)} changes<br>largest ${p.peak} KB</span></summary><div class="months">${rows}</div></details>`;
 }).join("");
