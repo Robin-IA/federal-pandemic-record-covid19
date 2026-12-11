@@ -94,6 +94,25 @@ section.view { padding-top: 20px }
 .hist svg { display: block; width: 100%; min-width: 560px; height: auto }
 .hist .cap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-bottom: 6px }
 .hist .cap b { color: var(--ink) }
+/* A month picked: the chart becomes that month, by topic (#69). */
+.mview { min-height: 255px }
+.mview .mhead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 4px 0 10px }
+.mview .mhead h3 { margin: 0; font-size: 18px }
+.mview .mhead .sub { color: var(--muted); font-size: 13px }
+.mview .mnav { margin-left: auto; display: flex; gap: 6px }
+.mview .mnav button, .mview .back { font: inherit; font-size: 13px; background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 3px 10px; cursor: pointer; color: var(--accent) }
+.mview .mnav button:disabled { color: var(--muted); cursor: default; opacity: .5 }
+.mview ul { list-style: none; margin: 0; padding: 0 }
+.mview li button { display: grid; grid-template-columns: 190px 1fr 56px; align-items: center; gap: 10px; width: 100%; font: inherit; font-size: 14px; text-align: left; background: none; border: 0; padding: 3px 0; cursor: pointer; color: var(--ink) }
+.mview li button .tbar { height: 14px; background: var(--accent); border-radius: 2px; min-width: 2px }
+.mview li button:hover .tname { text-decoration: underline }
+.mview li button[aria-pressed="true"] .tbar { background: var(--ink) }
+.mview li button[aria-pressed="true"] .tname { font-weight: 600 }
+.mview li button .tnum { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right }
+.mview li.none button { cursor: default }
+.mview li.none .tbar { background: var(--rule) }
+.mview .mev { margin: 12px 0 0; font-size: 13px; color: var(--muted) }
+@media (max-width: 600px) { .mview li button { grid-template-columns: 120px 1fr 44px; font-size: 13px } }
 .bar { fill: var(--accent); cursor: pointer }
 .bar.sel { stroke: var(--ink); stroke-width: 2 }
 .month-pick { display: flex; align-items: center; gap: 6px }
@@ -281,8 +300,9 @@ code { font: 13px var(--mono); background: var(--accent-soft); padding: 1px 4px;
   <main id="main">
   <section class="view" id="v-overview">
     <div class="hist">
-      <div class="cap"><span><b id="h-total">0</b> documents, by the month they were first saved. Click a bar or pick a month to see that month.</span><label class="month-pick">Month <select id="month"></select></label><span>◆ events, listed below the chart</span></div>
+      <div class="cap"><span><b id="h-total">0</b> documents, by the month they were first saved. Click a bar or pick a month to see that month by topic.</span><label class="month-pick">Month <select id="month"></select></label><span>◆ events, listed below the chart</span></div>
       <svg id="hist" viewBox="0 0 1000 255" role="img" aria-label="Documents per month"></svg>
+      <div id="mview" class="mview" hidden></div>
       <details class="events"><summary>Events on the chart, with their sources</summary><ol id="events"></ol></details>
     </div>
     <div class="controls">

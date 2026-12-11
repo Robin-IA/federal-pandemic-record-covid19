@@ -121,6 +121,37 @@ function renderHist() {
   pick.innerHTML = `<option value="">All months</option>` + MONTHS.map((m, i) => `<option value="${m}">${fmtM(m)} (${fmtN(counts[i])})</option>`).join("");
   pick.value = st.month || "";
 }
+// With a month picked, the chart becomes that month: its documents by topic,
+// across the full width, each topic a button that filters by it (#69).
+function renderMonth() {
+  const svg = document.getElementById("hist"), mv = document.getElementById("mview");
+  // An <svg> ignores the hidden attribute, so the chart is hidden by its style.
+  svg.style.display = st.month ? "none" : ""; mv.hidden = !st.month;
+  if (!st.month) return;
+  const inMonth = D.filter(d => d.month === st.month && match(d, "topic"));
+  const counts = {}; let none = 0;
+  inMonth.forEach(d => (d.topics && d.topics.length) ? d.topics.forEach(t => counts[t] = (counts[t] || 0) + 1) : none++);
+  const topics = [...TOPICS].sort((a, b) => (counts[b] || 0) - (counts[a] || 0) || a.localeCompare(b));
+  const max = Math.max(1, none, ...Object.values(counts));
+  const i = MONTHS.indexOf(st.month), shown = D.filter(d => d.month === st.month && match(d)).length;
+  const evs = EVENTS.filter(([m]) => m === st.month).map(([, label]) => label);
+  const row = (name, n, pressed, cls = "") => `<li${cls ? ` class="${cls}"` : ""}><button type="button"${cls ? " disabled" : ` data-topic="${esc(name)}" aria-pressed="${pressed}"`}>`
+    + `<span class="tname">${esc(name)}</span><span class="tbar" style="width:${(n / max * 100).toFixed(1)}%"></span><span class="tnum">${fmtN(n)}</span></button></li>`;
+  mv.innerHTML = `<div class="mhead"><button type="button" class="back" id="m-back">← All months</button>`
+    + `<h3>${fmtM(st.month)}</h3><span class="sub">${fmtN(inMonth.length)} documents first saved this month${st.topic.size ? ` · ${fmtN(shown)} with the ticked topics` : ""}. A document can have several topics; click one to filter by it.</span>`
+    + `<span class="mnav"><button type="button" id="m-prev" aria-label="Previous month"${i <= 0 ? " disabled" : ""}>‹ ${i > 0 ? fmtM(MONTHS[i - 1]) : ""}</button>`
+    + `<button type="button" id="m-next" aria-label="Next month"${i >= MONTHS.length - 1 ? " disabled" : ""}>${i < MONTHS.length - 1 ? fmtM(MONTHS[i + 1]) : ""} ›</button></span></div>`
+    + `<ul>${topics.filter(t => counts[t] || st.topic.has(t)).map(t => row(t, counts[t] || 0, st.topic.has(t))).join("")}${none ? row("No topic", none, false, "none") : ""}</ul>`
+    + (evs.length ? `<p class="mev">◆ This month: ${evs.map(esc).join("; ")}</p>` : "");
+  mv.querySelectorAll("button[data-topic]").forEach(b => b.onclick = () => {
+    const t = b.dataset.topic; st.topic.has(t) ? st.topic.delete(t) : st.topic.add(t); st.shown = 60; render();
+    document.querySelector(`#mview button[data-topic="${CSS.escape(t)}"]`)?.focus();
+  });
+  const go2 = m => { st.month = m; st.shown = 60; render(); };
+  document.getElementById("m-back").onclick = () => { go2(null); document.getElementById("month").focus(); };
+  document.getElementById("m-prev").onclick = () => { if (i > 0) { go2(MONTHS[i - 1]); document.getElementById("m-prev").focus(); } };
+  document.getElementById("m-next").onclick = () => { if (i < MONTHS.length - 1) { go2(MONTHS[i + 1]); document.getElementById("m-next").focus(); } };
+}
 function renderDocs() {
   const rows = ordered().filter(d => match(d));
   const filt = st.agency.size || st.type.size || st.topic.size || st.translated || st.lang || st.month || st.q;
@@ -138,7 +169,7 @@ function renderDocs() {
   const more = document.getElementById("more"); more.hidden = rows.length <= st.shown;
   more.textContent = `Show more (${fmtN(rows.length - st.shown)} left)`;
 }
-function render() { renderFacets(); renderHist(); renderDocs(); writeURL() }
+function render() { renderFacets(); renderHist(); renderMonth(); renderDocs(); writeURL() }
 const onFacet = e => {
   const k = e.target.dataset.k; if (!k) return;
   if (k === "translated") st.translated = e.target.checked; else if (k === "lang") st.lang = e.target.value; else e.target.checked ? st[k].add(e.target.value) : st[k].delete(e.target.value);
