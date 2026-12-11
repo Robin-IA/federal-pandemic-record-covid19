@@ -22,6 +22,7 @@ replays the document as it stood when it was first seen.
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 import sys
@@ -279,6 +280,25 @@ def load_titles(path: Path) -> dict[str, dict]:
     return cache
 
 
+def load_excluded(path: Path) -> dict[str, str]:
+    """Hand-read rejections: {key: reason}, from build/exclude.tsv (#44)."""
+    if not path.exists():
+        return {}
+    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
+    rows = list(csv.DictReader(lines, delimiter="\t"))
+    return {r["key"].strip(): r["reason"] for r in rows}
+
+
+def drop_excluded(documents: list[dict], excluded: dict[str, str]) -> tuple[list[dict], int, list[str]]:
+    """Documents without the excluded keys, how many went, and the keys that matched nothing.
+
+    A key that matches nothing is reported, not an error: its source may not be harvested yet.
+    """
+    keys = {d["key"] for d in documents}
+    kept = [d for d in documents if d["key"] not in excluded]
+    return kept, len(documents) - len(kept), sorted(k for k in excluded if k not in keys)
+
+
 def main() -> None:
     documents = [json.loads(line) for line in (ROOT / "data" / "documents.jsonl").read_text().splitlines()]
     dates = {json.loads(line)["key"]: json.loads(line)
@@ -290,6 +310,11 @@ def main() -> None:
     documents, repeats = one_per_file(documents)
     if repeats:
         left_out["same file in another source"] = repeats
+    documents, dropped, unmatched = drop_excluded(documents, load_excluded(ROOT / "build" / "exclude.tsv"))
+    if dropped:
+        left_out["hand read (build/exclude.tsv)"] = dropped
+    for key in unmatched:
+        print(f"  exclude.tsv: no document has the key {key}", file=sys.stderr)
     for d in documents:
         e = entry(d, dates, titles)
         if e:
