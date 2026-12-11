@@ -149,6 +149,12 @@ class Translations(unittest.TestCase):
         self.assertNotIn("tr", d)
 
 
+class FileKinds(unittest.TestCase):
+    def test_a_file_gets_a_kind_and_keeps_its_format(self):
+        d = build_site.entry(hub_doc("osha.gov/publications/osha4017.pdf", link_text="Worker Exposure Risk Poster"), {})
+        self.assertEqual((d["type"], d["fmt"]), ("Poster, flyer or graphic", "PDF"))
+
+
 class Excluded(unittest.TestCase):
     def test_the_tsv_loads_and_names_its_reasons(self):
         ex = build_site.load_excluded(Path(__file__).resolve().parents[1] / "build" / "exclude.tsv")
