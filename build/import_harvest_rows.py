@@ -61,7 +61,7 @@ def main() -> None:
             if m < "2021-01":
                 rows = []          # the briefing room on bidenwhitehouse.archives.gov starts January 2021
             elif ym in months:
-                rows = [dict(zip(FIELDS, ["https://" + r[0]] + r[1:])) for r in months[ym]]
+                rows = [dict(zip(FIELDS, ["https://" + r[0]] + r[1:], strict=True)) for r in months[ym]]
             else:
                 continue           # failed month: left uncached
             harvest.write_cache(cache / code / f"month-{m}.json",
