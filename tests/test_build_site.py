@@ -221,3 +221,21 @@ class IssuanceKinds(unittest.TestCase):
                                            "statements-releases/2021/08/23/statement-by-president-joe-biden-on-the-fda-approval/"), {})
         self.assertEqual(d["type"], "Statement")
         self.assertNotIn("fmt", d)
+
+
+class CarriedOver(unittest.TestCase):
+    def up(self, host, path, source):
+        return {"source": source, "agency": "White House (Biden)" if "biden" in host else "White House (Trump)",
+                "key": f"{host}/wp-content/uploads/{path}"}
+
+    def test_2020_biden_site_uploads_are_dropped_or_relabelled(self):
+        docs = [self.up("trumpwhitehouse.archives.gov", "2020/02/Letter.pdf", "wh-uploads-trump"),
+                self.up("bidenwhitehouse.archives.gov", "2020/02/Letter.pdf", "wh-uploads-biden"),
+                self.up("bidenwhitehouse.archives.gov", "2020/03/Only-here.pdf", "wh-uploads-biden"),
+                self.up("bidenwhitehouse.archives.gov", "2021/03/ARP.pdf", "wh-uploads-biden")]
+        kept, dropped = build_site.carried_over(docs)
+        self.assertEqual(dropped, 1)
+        self.assertEqual([(d["key"].split("/")[0], d["agency"]) for d in kept],
+                         [("trumpwhitehouse.archives.gov", "White House (Trump)"),
+                          ("bidenwhitehouse.archives.gov", "White House (Trump)"),
+                          ("bidenwhitehouse.archives.gov", "White House (Biden)")])
