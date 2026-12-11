@@ -206,6 +206,15 @@ def typed(e: dict, d: dict) -> dict:
 
 
 def entry(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = None) -> dict | None:
+    """One document as the page shows it, with its topics (#42), or None if it is not in the corpus."""
+    e = document(d, dates, titles)
+    if e is None:
+        return None
+    found = classify.topics(e["title"], d["key"], d["agency"])
+    return e | ({"topics": found} if found else {})
+
+
+def document(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = None) -> dict | None:
     """One document as the page shows it, or None if it is not in the corpus."""
     source, slug = d["source"], d["key"].rstrip("/").rsplit("/", 1)[-1]
     base = {"agency": d["agency"], "title": hub_title(d), "langs": d["languages"]}

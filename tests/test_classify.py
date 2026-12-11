@@ -59,5 +59,27 @@ class Kinds(unittest.TestCase):
         self.assertEqual(k("Eight Core Goals"), "Other document")
 
 
+class Topics(unittest.TestCase):
+    def test_a_document_can_have_several_topics_or_none(self):
+        self.assertEqual(classify.topics("Testing and masks in K-12 schools", "cdc.gov/d/k12.pdf"),
+                         ["Masks", "Testing", "Schools and child care"])
+        self.assertEqual(classify.topics("Eight Core Goals", "cdc.gov/d/COVID19DMI.pdf"), [])
+
+    def test_topics_read_the_file_name_too(self):
+        self.assertEqual(classify.topics("Covid19 symptoms", "cdc.gov/d/COVID19-symptoms-vaccine-ship.pdf"),
+                         ["Vaccines", "Travel", "Staying well at home"])
+
+    def test_word_parts_do_not_match(self):
+        # "immigrants" holds "grants"; "contest" holds "test".
+        self.assertEqual(classify.topics("Outreach to refugees and immigrants", "cdc.gov/d/outreach.pdf"), [])
+        self.assertEqual(classify.topics("Poster contest winners", "cdc.gov/d/contest.pdf"), [])
+
+    def test_agency_and_site_topics(self):
+        self.assertEqual(classify.topics("Transaction Summary", "home.treasury.gov/system/files/x.pdf", "Treasury"),
+                         ["Relief money"])
+        self.assertEqual(classify.topics("Section 104", "files.covid19treatmentguidelines.nih.gov/guidelines/section_104.pdf",
+                                         "NIH"), ["Treatment"])
+
+
 if __name__ == "__main__":
     unittest.main()
