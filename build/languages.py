@@ -36,6 +36,7 @@ a document of its own, because `only` ends the run before `en-es` is reached.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -45,7 +46,10 @@ from pathlib import Path
 
 # Only CDC names translations this way. White House slugs such as
 # "...-republic-of-korea" would be misread as Korean by step 3.
-FOLD_SOURCES = {"cdc-dl"}
+# cdc-ncov is the whole 2019-ncov/ folder, downloads/ included, so it holds the
+# same translation files as cdc-dl: both are folded together, each file once,
+# or every translation cdc-ncov found shows again as a document of its own.
+FOLD_SOURCES = {"cdc-dl", "cdc-ncov"}
 
 ENGLISH = "English"
 
@@ -176,6 +180,46 @@ def single(rec: dict) -> dict:
                                "original": rec.get("original", "")}]}
 
 
+def one_each(records: list[dict]) -> list[dict]:
+    """One record per file across the fold sources: the earliest capture, cdc-dl first on a tie."""
+    best: dict[str, dict] = {}
+    for r in records:
+        held = best.get(r["key"])
+        if held is None or (r["timestamp"], r["source"] != "cdc-dl") < (held["timestamp"], held["source"] != "cdc-dl"):
+            best[r["key"]] = r
+    return sorted(best.values(), key=lambda r: r["key"])
+
+
+def load_pairs(path: Path) -> dict[str, str]:
+    """Confirmed pairs from build/translation-pairs.tsv (#45): {translation key: English key}."""
+    if not path.exists():
+        return {}
+    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
+    return {r["translation_key"]: r["english_key"] for r in csv.DictReader(lines, delimiter="\t")
+            if r.get("confirmed", "").strip().lower() == "yes"}
+
+
+def join_pairs(docs: list[dict], pairs: dict[str, str]) -> tuple[list[dict], int]:
+    """Fold each confirmed translation-only document into its English document.
+
+    Names too different for fold() to group (covid19_keepbabyhealthy-arabic
+    beside covid-19_keep_baby_healthy) are joined only by a hand read.
+    A pair whose documents are not both here is skipped.
+    """
+    by_key = {d["key"]: d for d in docs}
+    gone = set()
+    for t_key, e_key in pairs.items():
+        t, e = by_key.get(t_key), by_key.get(e_key)
+        if not t or not e or t is e or t_key in gone or e_key in gone:
+            continue
+        e["members"] = e["members"] + t["members"]
+        langs = set(e["languages"]) | {lang for m in t["members"] for lang in m["languages"]}
+        e["languages"] = sorted(langs - {ENGLISH})
+        e["first_ts"] = min(e["first_ts"], t["first_ts"])
+        gone.add(t_key)
+    return [d for d in docs if d["key"] not in gone], len(gone)
+
+
 def main() -> None:
     root = Path(__file__).resolve().parents[1]
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -191,9 +235,16 @@ def main() -> None:
     print(f"{'source':<18} {'files':>7} {'docs':>6} {'translated':>11}", file=sys.stderr)
     languages = Counter()
     total = 0
+    # The fold sources go through fold() together, as one.
+    folded = one_each([r for src in sorted(FOLD_SOURCES) for r in by_source.pop(src, [])])
+    groups = ([(" + ".join(sorted(FOLD_SOURCES)), folded)] if folded else []) + list(by_source.items())
     with args.out.open("w", encoding="utf-8") as sink:
-        for source, records in by_source.items():
-            docs = fold(records) if source in FOLD_SOURCES else [single(r) for r in records]
+        for source, records in groups:
+            docs = fold(records) if records is folded else [single(r) for r in records]
+            if records is folded:
+                docs, joined = join_pairs(docs, load_pairs(root / "build" / "translation-pairs.tsv"))
+                if joined:
+                    print(f"  joined {joined} hand-read pairs (build/translation-pairs.tsv)", file=sys.stderr)
             translated = sum(1 for d in docs if d["languages"])
             print(f"{source:<18} {len(records):>7,} {len(docs):>6,} {translated:>11,}", file=sys.stderr)
             for d in docs:
