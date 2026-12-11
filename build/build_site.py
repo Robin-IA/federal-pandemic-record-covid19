@@ -343,7 +343,9 @@ def carried_over(documents: list[dict]) -> tuple[list[dict], int]:
     any other is labelled White House (Trump). Returns the documents and how many
     were dropped.
     """
-    name = lambda d: d["key"].rsplit("/", 1)[-1].lower()
+    def name(d: dict) -> str:
+        return d["key"].rsplit("/", 1)[-1].lower()
+
     trump = {name(d) for d in documents if d["source"] == "wh-uploads-trump"}
     kept, dropped = [], 0
     for d in documents:

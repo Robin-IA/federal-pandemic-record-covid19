@@ -138,9 +138,9 @@ function renderMonth() {
   const row = (name, n, pressed, cls = "") => `<li${cls ? ` class="${cls}"` : ""}><button type="button"${cls ? " disabled" : ` data-topic="${esc(name)}" aria-pressed="${pressed}"`}>`
     + `<span class="tname">${esc(name)}</span><span class="tbar" style="width:${(n / max * 100).toFixed(1)}%"></span><span class="tnum">${fmtN(n)}</span></button></li>`;
   mv.innerHTML = `<div class="mhead"><button type="button" class="back" id="m-back">← All months</button>`
-    + `<h3>${fmtM(st.month)}</h3><span class="sub">${fmtN(inMonth.length)} documents first saved this month${st.topic.size ? ` · ${fmtN(shown)} with the ticked topics` : ""}. A document can have several topics; click one to filter by it.</span>`
-    + `<span class="mnav"><button type="button" id="m-prev" aria-label="Previous month"${i <= 0 ? " disabled" : ""}>‹ ${i > 0 ? fmtM(MONTHS[i - 1]) : ""}</button>`
-    + `<button type="button" id="m-next" aria-label="Next month"${i >= MONTHS.length - 1 ? " disabled" : ""}>${i < MONTHS.length - 1 ? fmtM(MONTHS[i + 1]) : ""} ›</button></span></div>`
+    + `<h2>${fmtM(st.month)}</h2><span class="sub">${fmtN(inMonth.length)} documents first saved this month${st.topic.size ? ` · ${fmtN(shown)} with the ticked topics` : ""}. A document can have several topics; click one to filter by it.</span>`
+    + `<span class="mnav"><button type="button" id="m-prev" title="Previous month"${i <= 0 ? " disabled" : ""}>‹ ${i > 0 ? fmtM(MONTHS[i - 1]) : ""}</button>`
+    + `<button type="button" id="m-next" title="Next month"${i >= MONTHS.length - 1 ? " disabled" : ""}>${i < MONTHS.length - 1 ? fmtM(MONTHS[i + 1]) : ""} ›</button></span></div>`
     + `<ul>${topics.filter(t => counts[t] || st.topic.has(t)).map(t => row(t, counts[t] || 0, st.topic.has(t))).join("")}${none ? row("No topic", none, false, "none") : ""}</ul>`
     + (evs.length ? `<p class="mev">◆ This month: ${evs.map(esc).join("; ")}</p>` : "");
   mv.querySelectorAll("button[data-topic]").forEach(b => b.onclick = () => {
