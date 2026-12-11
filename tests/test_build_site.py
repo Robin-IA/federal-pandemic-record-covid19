@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 import build_site  # noqa: E402
+import harvest  # noqa: E402
 import languages  # noqa: E402
 
 
@@ -146,3 +147,21 @@ class Translations(unittest.TestCase):
     def test_older_documents_without_addresses_carry_no_links(self):
         d = self.folded(("guide.pdf", "20200401000000"), ("guide-sp.pdf", "20200501000000"), members=False)
         self.assertNotIn("tr", d)
+
+
+class Excluded(unittest.TestCase):
+    def test_the_tsv_loads_and_names_its_reasons(self):
+        ex = build_site.load_excluded(Path(__file__).resolve().parents[1] / "build" / "exclude.tsv")
+        self.assertIn("trumpwhitehouse.archives.gov/wp-content/uploads/2019/12/budgetary-impact-analysis-for-executive-order-"
+                      "13829-entitled-task-force-on-the-united-states-postal-system.pdf", ex)
+        self.assertTrue(all(ex.values()), "every line needs a reason")
+
+    def test_keys_are_canonical(self):
+        ex = build_site.load_excluded(Path(__file__).resolve().parents[1] / "build" / "exclude.tsv")
+        for key in ex:
+            self.assertEqual(key, harvest.canonical("https://" + key), key)
+
+    def test_excluded_documents_drop_and_unmatched_keys_are_reported(self):
+        docs = [{"key": "a.gov/x.pdf"}, {"key": "a.gov/y.pdf"}]
+        kept, n, unmatched = build_site.drop_excluded(docs, {"a.gov/y.pdf": "not COVID", "a.gov/z.pdf": "later source"})
+        self.assertEqual((kept, n, unmatched), ([{"key": "a.gov/x.pdf"}], 1, ["a.gov/z.pdf"]))
