@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 import build_site  # noqa: E402
+import harvest  # noqa: E402
 import languages  # noqa: E402
 
 
@@ -146,3 +147,29 @@ class Translations(unittest.TestCase):
     def test_older_documents_without_addresses_carry_no_links(self):
         d = self.folded(("guide.pdf", "20200401000000"), ("guide-sp.pdf", "20200501000000"), members=False)
         self.assertNotIn("tr", d)
+
+
+def briefing_room(source, path, ts="20250115000000"):
+    url = "https://bidenwhitehouse.archives.gov/briefing-room/" + path
+    return {"source": source, "agency": "White House (Biden)", "key": url[8:].rstrip("/"), "languages": [],
+            "timestamp": ts, "original": url, "url_day": harvest.url_day(url), "mimetype": "text/html"}
+
+
+class BidenBriefingRoom(unittest.TestCase):
+    def test_dated_by_the_day_in_the_address_not_the_mirror_capture(self):
+        d = build_site.entry(briefing_room("whb-briefings", "press-briefings/2021/01/27/"
+                                           "press-briefing-by-white-house-covid-19-response-team-and-public-health-officials/"), {})
+        self.assertEqual((d["month"], d["day"], d["type"]), ("2021-01", "2021-01-27", "Press briefing"))
+        self.assertTrue(d["url"].startswith("https://web.archive.org/web/20250115000000/"))
+
+    def test_type_comes_from_the_slug_then_the_section(self):
+        cases = {("whb-statements", "statements-releases/2021/12/02/fact-sheet-president-bidens-new-actions-to-protect-americans-from-covid-19-this-winter/"): "Fact sheet",
+                 ("whb-statements", "statements-releases/2021/08/23/statement-by-president-joe-biden-on-the-fda-approval-of-the-pfizer-vaccine/"): "Statement",
+                 ("whb-statements", "statements-releases/2021/02/11/readout-of-the-white-house-covid-19-response-teams-call-with-governors/"): "Readout",
+                 ("whb-remarks", "speeches-remarks/2021/09/09/remarks-by-president-biden-on-fighting-the-covid-19-pandemic-3/"): "Remarks",
+                 ("whb-legislation", "legislation/2021/03/11/bill-signing-h-r-1319/"): "Legislation"}
+        for (source, path), want in cases.items():
+            self.assertEqual(build_site.entry(briefing_room(source, path), {})["type"], want, path)
+
+    def test_after_the_emergency_ends_is_left_out(self):
+        self.assertIsNone(build_site.entry(briefing_room("whb-briefings", "press-briefings/2023/05/12/covid-wind-down/"), {}))

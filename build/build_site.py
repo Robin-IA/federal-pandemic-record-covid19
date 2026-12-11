@@ -42,7 +42,16 @@ FILE_TYPES = {
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel",
     "application/vnd.ms-excel": "Excel",
 }
-ISSUANCE_SOURCES = {"wht-actions", "wht-briefings", "whb-actions"}
+# The Biden White House's briefing room: each section's pages carry their day in
+# the address (/briefing-room/press-briefings/2021/01/26/...), so they are dated
+# from it, like the presidential actions. Value: (type table, type when no word matches).
+WHB_SOURCES = {"whb-actions": ("actions", "Presidential action"),
+               "whb-briefings": ("briefings", "Press briefing"),
+               "whb-statements": ("briefings", "Statement"),
+               "whb-remarks": ("briefings", "Remarks"),
+               "whb-legislation": ("briefings", "Legislation"),
+               "whb-blog": ("briefings", "Blog post")}
+ISSUANCE_SOURCES = {"wht-actions", "wht-briefings"} | set(WHB_SOURCES)
 # A declaration or renewal: covid19-21apr2020, covdi-15oct21, 2019-ncov. Not
 # "letter-to-governors-on-the-covid-19-response", in the same folder.
 PHE_COVID = re.compile(r"/pages/(covid|covdi|2019-ncov)[^/]*\.aspx$")
@@ -211,11 +220,13 @@ def entry(d: dict, dates: dict[str, dict], titles: dict[str, dict] | None = None
         default = "Presidential action" if source == "wht-actions" else "Briefing room"
         return base | {"type": kind(slug, table, default), "month": month(found["first_ts"]),
                        "url": wayback(found["first_ts"], found["live_url"])}
-    if source == "whb-actions":
+    if source in WHB_SOURCES:
         day = d["url_day"]
         if not day or not in_period(day):
             return None
-        return base | {"type": kind(slug, ACTION_TYPES, "Presidential action"), "month": month(day),
+        which, default = WHB_SOURCES[source]
+        table = ACTION_TYPES if which == "actions" else BRIEFING_TYPES
+        return base | {"type": kind(slug, table, default), "month": month(day),
                        "day": f"{day[:4]}-{day[4:6]}-{day[6:]}", "url": wayback(d["timestamp"], d["original"])}
     if source in UPLOAD_SOURCES:
         m = UPLOAD_MONTH.search(d["key"])
