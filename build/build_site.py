@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "build"))
 import harvest  # noqa: E402
 import classify  # noqa: E402
+import federal_register  # noqa: E402
 import languages  # noqa: E402
 
 FILE_TYPES = {
@@ -407,6 +408,8 @@ def main() -> None:
         else:
             left_out[d["source"]] += 1
     docs += mmwr_reports(ROOT / "build" / "mmwr-reports.tsv")
+    docs += federal_register.documents(ROOT / "build" / "federal-register.tsv", classify.topics)
+    docs = federal_register.merge_presidential(docs)
     docs = one_title_each(one_per_declaration(docs))
     docs.sort(key=lambda d: (d["month"], d["agency"], d["title"]))
 

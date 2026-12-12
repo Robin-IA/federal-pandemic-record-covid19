@@ -83,7 +83,8 @@ const EV_ROWS = 5;
 const labelWidth = (() => { const c = document.createElement("canvas").getContext("2d");
   return t => { c.font = `600 10px ${getComputedStyle(document.body).fontFamily}`; return c.measureText(t).width } })();
 function renderHist() {
-  const counts = MONTHS.map(m => D.filter(d => d.month === m && match(d, "month")).length);
+  // Federal Register notices ("nc") are listed but not counted in the chart (#38).
+  const counts = MONTHS.map(m => D.filter(d => d.month === m && !d.nc && match(d, "month")).length);
   const max = Math.max(1, ...counts), W = 1000, L = 40, R = 10, T = 14 + EV_ROWS * 13, B = T + 146, bw = (W - L - R) / MONTHS.length;
   const nice = max > 200 ? 100 : max > 50 ? 25 : max > 20 ? 10 : 5, top = Math.ceil(max / nice) * nice, y = v => B - (v / top) * (B - T);
   let s = "";
@@ -128,12 +129,12 @@ function renderMonth() {
   // An <svg> ignores the hidden attribute, so the chart is hidden by its style.
   svg.style.display = st.month ? "none" : ""; mv.hidden = !st.month;
   if (!st.month) return;
-  const inMonth = D.filter(d => d.month === st.month && match(d, "topic"));
+  const inMonth = D.filter(d => d.month === st.month && !d.nc && match(d, "topic"));
   const counts = {}; let none = 0;
   inMonth.forEach(d => (d.topics && d.topics.length) ? d.topics.forEach(t => counts[t] = (counts[t] || 0) + 1) : none++);
   const topics = [...TOPICS].sort((a, b) => (counts[b] || 0) - (counts[a] || 0) || a.localeCompare(b));
   const max = Math.max(1, none, ...Object.values(counts));
-  const i = MONTHS.indexOf(st.month), shown = D.filter(d => d.month === st.month && match(d)).length;
+  const i = MONTHS.indexOf(st.month), shown = D.filter(d => d.month === st.month && !d.nc && match(d)).length;
   const evs = EVENTS.filter(([m]) => m === st.month).map(([, label]) => label);
   const row = (name, n, pressed, cls = "") => `<li${cls ? ` class="${cls}"` : ""}><button type="button"${cls ? " disabled" : ` data-topic="${esc(name)}" aria-pressed="${pressed}"`}>`
     + `<span class="tname">${esc(name)}</span><span class="tbar" style="width:${(n / max * 100).toFixed(1)}%"></span><span class="tnum">${fmtN(n)}</span></button></li>`;
@@ -164,7 +165,9 @@ function renderDocs() {
     const langs = d.langs.length ? `<span class="langs" title="${esc(d.langs.join(", "))}">+${d.langs.length} language${d.langs.length > 1 ? "s" : ""}</span>` : "";
     // With a language picked, the row also links that language's own file, where the build gave its address.
     const inLang = st.lang && d.tr?.[st.lang] ? `·<a class="tr" href="${esc(d.tr[st.lang])}" target="_blank" rel="noopener">${esc(st.lang)} version</a>` : "";
-    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${d.fmt ? `·<span>${esc(d.fmt)}</span>` : ""}${langs ? "·" + langs : ""}${inLang}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
+    // The same document posted elsewhere too, such as a presidential document in the Federal Register (#38).
+    const also = d.also ? `·<span class="also">Also posted at ${d.also.map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>`).join(", ")}</span>` : "";
+    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${d.fmt ? `·<span>${esc(d.fmt)}</span>` : ""}${langs ? "·" + langs : ""}${inLang}${also}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
   }).join("");
   const more = document.getElementById("more"); more.hidden = rows.length <= st.shown;
   more.textContent = `Show more (${fmtN(rows.length - st.shown)} left)`;
@@ -188,7 +191,7 @@ document.getElementById("sort").addEventListener("change", e => { st.sort = Obje
 const FIELDS = [["title", d => d.title], ["agency", d => d.agency], ["type", d => d.type], ["format", d => d.fmt || ""], ["topics", d => (d.topics || []).join("; ")],
   ["date", d => d.day || d.month], ["date_is", d => d.day ? "day" : "first saved by this month"],
   ["languages", d => d.langs.join("; ")], ["title_from_file_name", d => d.fn ? "yes" : "no"],
-  ["wayback_url", d => d.url]];
+  ["wayback_url", d => d.url], ["also_posted_at", d => (d.also || []).map(a => `${a.name}: ${a.url}`).join("; ")]];
 // A cell that a spreadsheet would read as a formula gets a leading apostrophe.
 const cell = v => { v = String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v };
 function save(name, type, text) {
