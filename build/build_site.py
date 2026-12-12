@@ -359,6 +359,28 @@ def carried_over(documents: list[dict]) -> tuple[list[dict], int]:
     return kept, dropped
 
 
+def mmwr_reports(path: Path) -> list[dict]:
+    """CDC's MMWR COVID-19 reports (#28), from build/mmwr-reports.tsv.
+
+    The list is CDC's own page of COVID-19 MMWR reports
+    (www.cdc.gov/mmwr/Novel_Coronavirus_Reports.html, as saved 6 June 2023):
+    each report's title, address and publication date, with the first Wayback
+    capture of the report page. It is committed, so a rebuild needs no harvest.
+    """
+    if not path.exists():
+        return []
+    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
+    docs = []
+    for r in csv.DictReader(lines, delimiter="\t"):
+        if not in_period(r["published"].replace("-", "")):
+            continue
+        e = {"agency": "CDC", "title": r["title"], "langs": [], "type": "MMWR report",
+             "month": r["published"][:7], "day": r["published"], "url": wayback(r["timestamp"], r["original"])}
+        found = classify.topics(r["title"], r["key"], "CDC")
+        docs.append(e | ({"topics": found} if found else {}))
+    return docs
+
+
 def main() -> None:
     documents = [json.loads(line) for line in (ROOT / "data" / "documents.jsonl").read_text().splitlines()]
     dates = {json.loads(line)["key"]: json.loads(line)
@@ -384,6 +406,7 @@ def main() -> None:
             docs.append(e)
         else:
             left_out[d["source"]] += 1
+    docs += mmwr_reports(ROOT / "build" / "mmwr-reports.tsv")
     docs = one_title_each(one_per_declaration(docs))
     docs.sort(key=lambda d: (d["month"], d["agency"], d["title"]))
 
