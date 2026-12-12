@@ -239,3 +239,24 @@ class CarriedOver(unittest.TestCase):
                          [("trumpwhitehouse.archives.gov", "White House (Trump)"),
                           ("bidenwhitehouse.archives.gov", "White House (Trump)"),
                           ("bidenwhitehouse.archives.gov", "White House (Biden)")])
+
+
+class Mmwr(unittest.TestCase):
+    def test_reports_become_dated_cdc_documents_with_topics(self):
+        import tempfile
+        rows = ("# comment\nkey\tpublished\ttimestamp\toriginal\ttitle\n"
+                "cdc.gov/mmwr/volumes/69/wr/mm6912e2.htm\t2020-03-27\t20200327000000\t"
+                "https://www.cdc.gov/mmwr/volumes/69/wr/mm6912e2.htm\tSevere Outcomes Among Patients with COVID-19 in Nursing Homes\n"
+                "cdc.gov/mmwr/volumes/72/wr/mm7230a1.htm\t2023-07-28\t20230728000000\t"
+                "https://www.cdc.gov/mmwr/volumes/72/wr/mm7230a1.htm\tAfter the period\n")
+        with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False) as f:
+            f.write(rows)
+        docs = build_site.mmwr_reports(Path(f.name))
+        self.assertEqual(len(docs), 1)
+        d = docs[0]
+        self.assertEqual((d["agency"], d["type"], d["month"], d["day"]), ("CDC", "MMWR report", "2020-03", "2020-03-27"))
+        self.assertEqual(d["url"], "https://web.archive.org/web/20200327000000/https://www.cdc.gov/mmwr/volumes/69/wr/mm6912e2.htm")
+        self.assertIn("Health care", d["topics"])
+
+    def test_no_file_no_reports(self):
+        self.assertEqual(build_site.mmwr_reports(Path("/nonexistent.tsv")), [])
