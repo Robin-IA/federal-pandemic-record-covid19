@@ -83,7 +83,8 @@ const EV_ROWS = 5;
 const labelWidth = (() => { const c = document.createElement("canvas").getContext("2d");
   return t => { c.font = `600 10px ${getComputedStyle(document.body).fontFamily}`; return c.measureText(t).width } })();
 function renderHist() {
-  const counts = MONTHS.map(m => D.filter(d => d.month === m && match(d, "month")).length);
+  // Federal Register notices ("nc") are listed but not counted in the chart (#38).
+  const counts = MONTHS.map(m => D.filter(d => d.month === m && !d.nc && match(d, "month")).length);
   const max = Math.max(1, ...counts), W = 1000, L = 40, R = 10, T = 14 + EV_ROWS * 13, B = T + 146, bw = (W - L - R) / MONTHS.length;
   const nice = max > 200 ? 100 : max > 50 ? 25 : max > 20 ? 10 : 5, top = Math.ceil(max / nice) * nice, y = v => B - (v / top) * (B - T);
   let s = "";
@@ -128,12 +129,12 @@ function renderMonth() {
   // An <svg> ignores the hidden attribute, so the chart is hidden by its style.
   svg.style.display = st.month ? "none" : ""; mv.hidden = !st.month;
   if (!st.month) return;
-  const inMonth = D.filter(d => d.month === st.month && match(d, "topic"));
+  const inMonth = D.filter(d => d.month === st.month && !d.nc && match(d, "topic"));
   const counts = {}; let none = 0;
   inMonth.forEach(d => (d.topics && d.topics.length) ? d.topics.forEach(t => counts[t] = (counts[t] || 0) + 1) : none++);
   const topics = [...TOPICS].sort((a, b) => (counts[b] || 0) - (counts[a] || 0) || a.localeCompare(b));
   const max = Math.max(1, none, ...Object.values(counts));
-  const i = MONTHS.indexOf(st.month), shown = D.filter(d => d.month === st.month && match(d)).length;
+  const i = MONTHS.indexOf(st.month), shown = D.filter(d => d.month === st.month && !d.nc && match(d)).length;
   const evs = EVENTS.filter(([m]) => m === st.month).map(([, label]) => label);
   const row = (name, n, pressed, cls = "") => `<li${cls ? ` class="${cls}"` : ""}><button type="button"${cls ? " disabled" : ` data-topic="${esc(name)}" aria-pressed="${pressed}"`}>`
     + `<span class="tname">${esc(name)}</span><span class="tbar" style="width:${(n / max * 100).toFixed(1)}%"></span><span class="tnum">${fmtN(n)}</span></button></li>`;

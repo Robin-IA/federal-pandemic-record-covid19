@@ -300,7 +300,7 @@ code { font: 13px var(--mono); background: var(--accent-soft); padding: 1px 4px;
   <main id="main">
   <section class="view" id="v-overview">
     <div class="hist">
-      <div class="cap"><span><b id="h-total">0</b> documents, by the month they were first saved. Click a bar or pick a month to see that month by topic.</span><label class="month-pick">Month <select id="month"></select></label><span>◆ events, listed below the chart</span></div>
+      <div class="cap"><span><b id="h-total">0</b> documents, by the month they were first saved (Federal Register notices are listed under Browse the Documents but not counted here). Click a bar or pick a month to see that month by topic.</span><label class="month-pick">Month <select id="month"></select></label><span>◆ events, listed below the chart</span></div>
       <svg id="hist" viewBox="0 0 1000 255" role="img" aria-label="Documents per month"></svg>
       <div id="mview" class="mview" hidden></div>
       <details class="events"><summary>Events on the chart, with their sources</summary><ol id="events"></ol></details>
@@ -365,6 +365,7 @@ code { font: 13px var(--mono); background: var(--accent-soft); padding: 1px 4px;
     <h2>Document types</h2>
     <p>White House documents and health emergency declarations say what they are, such as an executive order or a press briefing. For the rest, the type comes from words in the title and the file name: <i>fact sheet</i>, <i>checklist</i>, <i>poster</i>, <i>guidance</i>, <i>report</i> and so on. A document whose words name no type is listed as <i>Other document</i>. The file format, such as PDF or Excel, is shown beside the type.</p>
     <p><i>MMWR reports</i> are the CDC's <i>Morbidity and Mortality Weekly Report</i> articles on COVID-19, taken from the CDC's own list of them. Each is dated by the day it was published.</p>
+    <p>Documents from the <i>Federal Register</i>, the government's official daily publication, are its COVID-19 rules, proposed rules, notices and presidential documents, such as the CDC's eviction moratorium orders and OSHA's emergency standards. Each links to its official PDF as saved by the Wayback Machine and is dated by the day it was published. Some agencies appear only because of these documents. Federal Register notices are listed with the other documents but are not counted in the chart on the Overview tab.</p>
     <h2>Topics</h2>
     <p>Topics, such as <i>Vaccines</i>, <i>Masks</i> or <i>Relief money</i>, also come from words in the title and file name, so a document can have several topics or none. A few agencies' documents all share a topic: Treasury, SBA and IRS documents are about relief money, OSHA documents about workplaces, and CMS documents about health care. Ticking more than one topic shows documents with any of them.</p>
     <h2>Finding documents in other languages</h2>
