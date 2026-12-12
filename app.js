@@ -165,7 +165,9 @@ function renderDocs() {
     const langs = d.langs.length ? `<span class="langs" title="${esc(d.langs.join(", "))}">+${d.langs.length} language${d.langs.length > 1 ? "s" : ""}</span>` : "";
     // With a language picked, the row also links that language's own file, where the build gave its address.
     const inLang = st.lang && d.tr?.[st.lang] ? `·<a class="tr" href="${esc(d.tr[st.lang])}" target="_blank" rel="noopener">${esc(st.lang)} version</a>` : "";
-    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${d.fmt ? `·<span>${esc(d.fmt)}</span>` : ""}${langs ? "·" + langs : ""}${inLang}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
+    // The same document posted elsewhere too, such as a presidential document in the Federal Register (#38).
+    const also = d.also ? `·<span class="also">Also posted at ${d.also.map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>`).join(", ")}</span>` : "";
+    return `<li><span class="when">${when}</span><span class="ttl"><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a></span><span class="ag" data-ag="${esc(d.agency)}">${esc(d.agency)}</span><span class="meta"><span>${esc(d.type)}</span>${d.fmt ? `·<span>${esc(d.fmt)}</span>` : ""}${langs ? "·" + langs : ""}${inLang}${also}${d.fn ? '·<span class="fn" title="No title was found in the document, so this is its file name">file name</span>' : ""}</span></li>`;
   }).join("");
   const more = document.getElementById("more"); more.hidden = rows.length <= st.shown;
   more.textContent = `Show more (${fmtN(rows.length - st.shown)} left)`;
@@ -189,7 +191,7 @@ document.getElementById("sort").addEventListener("change", e => { st.sort = Obje
 const FIELDS = [["title", d => d.title], ["agency", d => d.agency], ["type", d => d.type], ["format", d => d.fmt || ""], ["topics", d => (d.topics || []).join("; ")],
   ["date", d => d.day || d.month], ["date_is", d => d.day ? "day" : "first saved by this month"],
   ["languages", d => d.langs.join("; ")], ["title_from_file_name", d => d.fn ? "yes" : "no"],
-  ["wayback_url", d => d.url]];
+  ["wayback_url", d => d.url], ["also_posted_at", d => (d.also || []).map(a => `${a.name}: ${a.url}`).join("; ")]];
 // A cell that a spreadsheet would read as a formula gets a leading apostrophe.
 const cell = v => { v = String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v };
 function save(name, type, text) {

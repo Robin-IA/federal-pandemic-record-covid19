@@ -409,6 +409,7 @@ def main() -> None:
             left_out[d["source"]] += 1
     docs += mmwr_reports(ROOT / "build" / "mmwr-reports.tsv")
     docs += federal_register.documents(ROOT / "build" / "federal-register.tsv", classify.topics)
+    docs = federal_register.merge_presidential(docs)
     docs = one_title_each(one_per_declaration(docs))
     docs.sort(key=lambda d: (d["month"], d["agency"], d["title"]))
 

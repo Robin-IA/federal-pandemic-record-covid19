@@ -68,3 +68,34 @@ class Documents(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MergePresidential(unittest.TestCase):
+    def doc(self, agency, kind, title, month, day=None, url="u"):
+        d = {"agency": agency, "type": kind, "title": title, "month": month, "url": url, "langs": []}
+        return d | ({"day": day} if day else {})
+
+    def test_trump_slug_title_matches(self):
+        wh = self.doc("White House (Trump)", "Executive order", "Executive order preventing hoarding health medical resources respond spread", "2020-03", url="wh")
+        f = self.doc("White House (Trump)", "Executive order (Federal Register)", "Preventing Hoarding of Health and Medical Resources To Respond to the Spread", "2020-03", "2020-03-26", "fr")
+        out = fr.merge_presidential([wh, f])
+        self.assertEqual(out, [wh])
+        self.assertEqual(wh["also"], [{"name": "Federal Register", "url": "fr"}])
+
+    def test_yearly_notices_pair_by_month(self):
+        a = self.doc("White House (Biden)", "Notice", "Notice on the continuation of the national emergency", "2021-02", url="a")
+        b = self.doc("White House (Biden)", "Notice", "Notice on the continuation of the national emergency 2", "2022-02", url="b")
+        fa = self.doc("White House (Biden)", "Presidential notice (Federal Register)", "Continuation of the National Emergency", "2021-02", "2021-02-26", "fa")
+        fb = self.doc("White House (Biden)", "Presidential notice (Federal Register)", "Continuation of the National Emergency", "2022-02", "2022-02-23", "fb")
+        out = fr.merge_presidential([a, b, fa, fb])
+        self.assertEqual([d["url"] for d in out], ["a", "b"])
+        self.assertEqual((a["also"][0]["url"], b["also"][0]["url"]), ("fa", "fb"))
+
+    def test_ambiguous_titles_stay_apart(self):
+        ws = [self.doc("White House (Trump)", "Memorandum", f"Memorandum extension use national guard respond covid 19 {s}", "2020-08", url=s)
+              for s in ("2", "3")]
+        fs = [self.doc("White House (Trump)", "Memorandum (Federal Register)", "Extension of the Use of the National Guard To Respond to COVID-19", "2020-08", "2020-08-06", f"f{i}")
+              for i in range(2)]
+        out = fr.merge_presidential(ws + fs)
+        self.assertEqual(len(out), 4)
+        self.assertFalse(any("also" in d for d in out))

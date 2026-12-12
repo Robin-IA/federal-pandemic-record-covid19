@@ -159,3 +159,62 @@ def rows(api_docs: list[dict], caps: dict) -> list[list[str]]:
 
 
 HEADER = ["key", "published", "timestamp", "original", "agency", "type", "document_number", "title"]
+
+
+# Presidential documents the White House also posted (#38). The Federal Register
+# copy becomes an "Also posted at" link on the White House document instead of
+# a second row.
+STOP = {"a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "under", "with", "its", "their", "this", "that"}
+LEAD = re.compile(r"^(presidential actions?|executive order|a proclamation|proclamation|a memorandum|memorandum"
+                  r"|a notice|notice)( on| for| to)?\b", re.IGNORECASE)
+SAME_KIND = {"Executive order": "Executive order", "Proclamation": "Proclamation",
+             "Memorandum": "Memorandum", "Presidential notice": "Notice"}
+
+
+def words(title: str) -> tuple[str, ...]:
+    """A title's significant words, in order, for matching the two copies.
+
+    Trump-era White House titles come from page addresses, which drop short
+    words, so those are dropped from both sides.
+    """
+    # A slug title can end in a WordPress counter (" 2") for a repeated title.
+    t = LEAD.sub("", re.sub(r"\s[2-9]$", "", title.strip()))
+    t = re.sub(r"(?<=\d),(?=\d{3})", "", t.lower())
+    return tuple(w for w in re.findall(r"[a-z0-9]+", t) if w not in STOP)
+
+
+def _months(a: str, b: str) -> int:
+    return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7])
+
+
+def merge_presidential(docs: list[dict]) -> list[dict]:
+    """Fold each Federal Register presidential document into the White House copy.
+
+    A match is the same president, the same kind of document and the same
+    significant title words, with the White House copy first saved from a month
+    before to two months after Federal Register publication. Some titles repeat
+    (the yearly emergency notices, the National Guard memoranda, which differ
+    only by state and do not name it in the Federal Register): a pair is joined
+    only when each is the other's only candidate, so no link goes to the wrong copy.
+    """
+    wh = [d for d in docs if d["agency"].startswith("White House") and not d["type"].endswith("(Federal Register)")]
+    index: dict[tuple, list[dict]] = {}
+    for d in wh:
+        index.setdefault((d["agency"], d["type"], words(d["title"])), []).append(d)
+    cands: dict[int, list[dict]] = {}
+    back: dict[int, int] = {}
+    frs = [f for f in docs if f["type"].endswith("(Federal Register)")]
+    for f in frs:
+        kind = SAME_KIND.get(f["type"].removesuffix(" (Federal Register)"))
+        near = [d for d in index.get((f["agency"], kind, words(f["title"])), [])
+                if -1 <= _months(f["day"][:7], d["month"]) <= 2]
+        cands[id(f)] = near
+        for d in near:
+            back[id(d)] = back.get(id(d), 0) + 1
+    drop = set()
+    for f in frs:
+        near = cands[id(f)]
+        if len(near) == 1 and back[id(near[0])] == 1:
+            near[0].setdefault("also", []).append({"name": "Federal Register", "url": f["url"]})
+            drop.add(id(f))
+    return [d for d in docs if id(d) not in drop]
