@@ -18,10 +18,10 @@ import csv
 import re
 from pathlib import Path
 
-TITLE = re.compile(r"covid|coronavirus|sars-cov|pandemic", re.I)
+TITLE = re.compile(r"covid|coronavirus|sars-cov|pandemic", re.IGNORECASE)
 DROP = re.compile(r"information collection|paperwork|meeting|special emphasis panel|applications for new awards"
                   r"|advisory committee|correction$|sunshine act|privacy act of 1974"
-                  r"|request for (information|comment)s?$|^submission for omb", re.I)
+                  r"|request for (information|comment)s?$|^submission for omb", re.IGNORECASE)
 
 # FederalRegister.gov agency name -> the explorer's name. Agencies the explorer
 # already has keep its names; the rest go by a short form of their own name.

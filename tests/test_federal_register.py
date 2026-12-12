@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
-import federal_register as fr  # noqa: E402
+import federal_register as fr
 
 
 class Agency(unittest.TestCase):
