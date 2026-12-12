@@ -1,0 +1,19 @@
+# #21 SBA relief pages: node ids from SBA's own sitemap, www.sba.gov/api/content/sitemap.json
+# (Wayback capture 20210327234445; the sitemap was saved monthly, 2020-03 to 2023-01).
+# Each page's content, with its links, is at www.sba.gov/api/content/<node>.json, which Wayback also saved.
+# node  path (under /funding-programs/loans/covid-19-relief-options)
+38249 /
+46180 /paycheck-protection-program
+46175 /paycheck-protection-program/first-draw-ppp-loan
+46176 /paycheck-protection-program/second-draw-ppp-loan
+46177 /paycheck-protection-program/ppp-loan-forgiveness
+46178 /paycheck-protection-program/ppp-lender-information
+46179 /paycheck-protection-program/ppp-data
+46390 /paycheck-protection-program/get-help-your-ppp-loan
+38248 /covid-19-economic-injury-disaster-loan
+46195 /shuttered-venue-operators-grant
+38246 /sba-debt-relief
+46232 /cross-program-eligibility-sba-covid-19-relief-options
+46759 /report-id-theft-fraud
+# Not yet read: the 2020 sitemap (the address was then /funding-programs/loans/coronavirus-relief-options;
+# capture 20200501162527 returned 503 on 2026-12-12).

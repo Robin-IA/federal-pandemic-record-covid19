@@ -1,0 +1,5 @@
+# #83 TSA mask directives: file links read from www.tsa.gov/sd-and-ea (captures 2021-09 to 2022-03), first capture of each.
+# Added to build/extra-documents.tsv in PR #86. Issue dates from the same page: base 2021-01-31, A 2021-04-30,
+# B 2021-08-20, C 2022-01-19, D 2022-03-16.
+# Not added: SD 1544-21-03 (tsa-211104-1_6-2final_sd1544-20-03_signed.pdf; later sd-1544-21-03a/b/c) - subject unclear;
+# SD 1544-21-04 (aircraft operators' vaccination requirements) - only its cancellation is listed.

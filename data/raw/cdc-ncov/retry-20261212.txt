@@ -1,0 +1,36 @@
+# #23 retry of the 27 cdc-ncov CDX pages that failed in November, run in Chrome on 2026-12-12.
+# Same query as harvest.py (prefix www.cdc.gov/coronavirus/2019-ncov/, collapse urlkey, 201912-202305,
+# mimetype:application/pdf, page=N). showNumPages still answers 1767, so the page numbers line up.
+# Result per page: number of rows. Only page 1213 had rows; page 1589 was not reached (Wayback 504s).
+86 0
+90 0
+1124 0
+1132 0
+1136 0
+1147 0
+1172 0
+1176 0
+1181 0
+1183 0
+1194 0
+1211 0
+1213 4
+1223 0
+1226 0
+1230 0
+1231 0
+1248 0
+1250 0
+1264 0
+1268 0
+1296 0
+1316 0
+1336 0
+1350 0
+1521 0
+1589 not reached
+# Page 1213 rows (timestamp status url). None of the three files is in corpus.js yet.
+20201218 200 https://www.cdc.gov/coronavirus/2019-ncov/lab/resources/Antigen_Testing_Algorithm_2020-12-14_v03_NO_DRAFT_SPW_508.pdf
+20210827 200 https://www.cdc.gov/coronavirus/2019-ncov/lab/resources/Antigen_Testing_Algorithm_2020-12-14_v03_NO_DRAFT_SPW_508.pdf?fbclid=... (same file)
+20210525 200 https://www.cdc.gov/coronavirus/2019-ncov/lab/resources/Antigen_Testing_Algorithm_CommunitySettings.pdf
+20210525 200 https://www.cdc.gov/coronavirus/2019-ncov/lab/resources/Antigen_Testing_Algorithm_CongregateSettings.pdf
